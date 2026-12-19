@@ -98,6 +98,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 .panel input{font:inherit;font-size:16px;width:100%;min-height:46px;border-radius:12px;border:2px solid #cfc5b0;padding:8px 12px;background:#fff;color:#1f1a14}
 #cj{text-transform:uppercase;letter-spacing:4px;font-weight:700}
 .row{display:flex;gap:8px;align-items:stretch}.row input{flex:1}.row button{flex:none;background:#0e4436;color:#fff}
+.btnlink{flex:1 1 140px;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:#e4dccb;color:#1f1a14;font-weight:700;text-decoration:none}
 .msg{color:#c8202f;font-weight:600;min-height:1.4em;margin:8px 0 0}
 .note{font-size:14px;color:#5a5244}
 .code{font:800 44px/1 Bitter,serif;letter-spacing:8px;color:#0e4436;text-align:center;background:#efe7d4;border-radius:14px;padding:14px 8px;margin:6px 0 12px}
@@ -140,6 +141,8 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <div class="btns"><button id="btnCreate">Tisch eröffnen</button></div>
   <h3>Einem Tisch beitreten</h3>
   <div class="row"><input id="cj" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Tisch-Code"><button id="btnJoin">Beitreten</button></div>
+  <h3>Allein spielen</h3>
+  <div class="btns"><a class="btnlink" href="computer.html">Gegen den Computer spielen</a></div>
   <p class="msg" id="startMsg"></p>
   <p class="note" id="startNote">Verbinde…</p>
 </div></div>

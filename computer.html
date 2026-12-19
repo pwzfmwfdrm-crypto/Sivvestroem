@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Siwweström</title>
+<meta name="description" content="Ein Kartenspiel aus der Eifel zum Spielen im Browser gegen Computergegner. Mit Skatblatt, vier Karten pro Spieler und einer Strichliste bis sieben; nur der letzte Stich zählt, man kann klopfen, arm sein und blind klopfen. Die gelegten Karten jedes Spielers bleiben sichtbar. Grüner Spieltisch mit gezeichneten Karten, für das Handy gemacht. Auch bekannt als Siebenström oder Stichspiel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--felt:#0e4436;--felt2:#0a3429;--wood:#4a2c1a;--ink:#f6f1e4;--mute:#bcd3c8;--card:#fffdf6;--cardink:#1d1d1f;--red:#c8202f;--acc:#f2b632;--danger:#ff7a6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 40%,var(--felt) 0%,var(--felt2) 75%);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px;font-weight:700}
+button:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2{font-family:Bitter,Georgia,serif;margin:0;line-height:1.05}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+body{overflow:hidden;overscroll-behavior:none}
+#app{max-width:760px;margin:0 auto;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#app>*{flex:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px 8px}
+header h1{font-size:clamp(17px,5vw,26px);letter-spacing:.3px;white-space:nowrap}
+header>div{flex:none}
+header .ghost{font-size:14px;padding:6px 10px;min-height:38px}
+@media(max-width:380px){header .ghost{font-size:13px;padding:6px 8px}}
+header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var(--mute);letter-spacing:0}
+.ghost.on{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid rgba(255,255,255,.35);padding:8px 12px;min-height:40px}
+#opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.seat{background:rgba(0,0,0,.22);border:2px solid transparent;border-radius:14px;padding:8px 10px;transition:border-color .2s,opacity .2s}
+.seat.turn{border-color:var(--acc);box-shadow:0 0 0 4px rgba(242,182,50,.18)}
+.seat.out{opacity:.45}
+.seat .nm,#meinfo .nm{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:nowrap!important;white-space:nowrap;overflow:hidden;height:24px}
+.chip{font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;background:rgba(255,255,255,.14)}
+.chip.g{background:var(--acc);color:#2a1d00}.chip.b{background:var(--danger);color:#2a0500}.chip.r{background:rgba(255,255,255,.08);color:var(--mute)}
+.lives{display:flex;align-items:center;gap:8px;margin:5px 0 4px;min-height:22px;font-size:12px;color:var(--mute)}
+.lives svg{height:22px;width:auto;overflow:visible}
+.lives line{stroke:#fbf6ea;stroke-width:2.4;stroke-linecap:round}
+.lives line.q{stroke:var(--danger)}
+.backs{display:flex;gap:3px;height:20px}
+.laid{display:flex;gap:0;padding-left:2px;margin-top:8px;min-height:50px;align-items:flex-end}
+.mini{width:36px;height:50px;border-radius:6px;background:var(--card);color:var(--cardink);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 16px/1.05 Bitter,serif;box-shadow:0 2px 4px rgba(0,0,0,.3);position:relative}
+.mini+.mini{margin-left:-11px}
+.mini.red{color:var(--red)}.mini.won{box-shadow:0 0 0 2.5px var(--acc),0 2px 4px rgba(0,0,0,.3)}
+.mini.now{outline:2px dashed rgba(255,255,255,.6);outline-offset:2px}
+.mini small{position:absolute;top:-14px;font:600 10px 'Source Sans 3',sans-serif;color:var(--mute)}
+.laid.none{font-size:12px;color:var(--mute);align-items:center}
+.backs b{width:14px;height:20px;border-radius:3px;background:repeating-linear-gradient(45deg,#8e1b26 0 3px,#b52a36 3px 6px);border:1.5px solid #fff3}
+</style>
+<div id="app">
+<header>
+  <h1>Siwweström</h1>
+  <div style="display:flex;gap:6px"><button class="ghost" id="btnCoach" aria-pressed="false">Trainer</button><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnNew">Neu</button></div>
+</header>
+<div id="opps"></div>
+
+<style>
+#app>#center{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px 0;min-height:0}
+#stake{font-family:Bitter,serif;font-weight:800;font-size:20px;background:var(--wood);border-radius:99px;padding:6px 18px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
+#stake em{font-style:normal;color:var(--acc)}
+#trickinfo{color:var(--mute);font-size:14px;text-align:center}
+#trickinfo{height:20px}
+#trick{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start;gap:8px;height:calc(var(--tw,68px)*1.44 + 24px)}
+#trick .card{width:var(--tw,68px);height:calc(var(--tw,68px)*1.44)}
+#trick .card .mid{font-size:calc(var(--tw,68px)*.58)}
+.bang{position:fixed;z-index:10;pointer-events:none;width:150px;height:110px;display:grid;place-items:center;transform:translate(-50%,-50%)}
+.bang svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.bang b{position:relative;font:800 27px/1 Bitter,Georgia,serif;color:#c8202f;-webkit-text-stroke:1px #2a1d00;letter-spacing:.5px;transform:rotate(-8deg)}
+.slot{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
+.slot.win .card{box-shadow:0 0 0 4px var(--acc),0 6px 14px rgba(0,0,0,.35)}
+.slot.led .card{box-shadow:0 0 0 3px #6cc6ff,0 6px 14px rgba(0,0,0,.35)}
+.slot.led.win .card{box-shadow:0 0 0 3px #6cc6ff,0 0 0 7px var(--acc),0 6px 14px rgba(0,0,0,.35)}
+.slot.led span b{color:#6cc6ff}
+#trick .slot{flex-direction:column!important}#trick .slot>span{display:block;order:2;text-align:center;min-height:18px}#trick .slot>.card{order:1}
+.slot.dead .card{filter:grayscale(.8) opacity(.55)}
+.card{width:68px;height:98px;border-radius:9px;background:var(--card);color:var(--cardink);position:relative;box-shadow:0 4px 10px rgba(0,0,0,.35);flex:none;user-select:none;animation:pop .22s ease-out}
+.card.red{color:var(--red)}
+.card .tl{position:absolute;top:5px;left:7px;font:800 17px/1 Bitter,serif;text-align:center}
+.card .tl span{display:block;font-size:15px}
+.card .mid{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;padding-top:10px}
+.card.back{background:repeating-linear-gradient(45deg,#8e1b26 0 6px,#b52a36 6px 12px);border:3px solid #fffdf6}
+@keyframes pop{from{transform:translateY(8px) scale(.94);opacity:0}}
+#log{height:64px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:15px;color:var(--ink);max-width:100%}
+#log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#log div:not(:last-child){color:var(--mute);font-size:13px}
+</style>
+<section id="center">
+  <div id="stake">Es geht um <em>1</em></div>
+  <div id="trickinfo"></div>
+  <div id="trick"></div>
+  <div id="log"></div>
+</section>
+
+<style>
+#me{position:relative;background:rgba(0,0,0,.25);border-radius:18px;padding:10px 12px 12px;border:2px solid transparent}
+#me.turn{border-color:var(--acc)}
+#mehead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap}
+#hand{display:flex;justify-content:center;align-items:flex-end;gap:8px;margin-top:10px;flex-wrap:nowrap;height:118px}
+#hand .card{width:76px;height:110px}
+#hand .card.play{cursor:pointer;transform:translateY(-6px);box-shadow:0 0 0 3px var(--acc),0 8px 16px rgba(0,0,0,.4);transition:transform .12s}
+#hand .card.play:hover{transform:translateY(-12px)}
+#hand .card.dim{filter:brightness(.7)}
+#knock{background:var(--acc);color:#2a1d00;font-size:17px}
+#knock[hidden]{display:none}
+#decide{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:6;background:#fbf6ea;color:#1f1a14;border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:pop .2s}
+#decide[hidden]{display:none}
+#decide b{font:800 19px Bitter,serif;color:#0e4436}#decide p{margin:4px 0 10px}
+#decide .btns{display:flex;flex-wrap:wrap;gap:8px}#decide button{flex:1 1 120px;background:#0e4436;color:#fff}
+#decide button.alt{background:#e4dccb;color:#1f1a14}#decide button.warn{background:#c8202f}
+</style>
+<section id="me">
+  <div id="mehead"><div id="meinfo"></div><button id="knock" hidden>Klopfen ✊</button></div>
+  <div id="decide" hidden><b id="decT"></b><p id="decP"></p><div class="btns" id="decB"></div></div>
+  <div id="hand"></div>
+</section>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:9}
+.sheet[hidden]{display:none}
+.panel{background:#fbf6ea;color:#1f1a14;border-radius:20px;padding:20px;max-width:520px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4);animation:pop .2s}
+.panel h2{font-size:28px;margin-bottom:8px;color:#0e4436}
+.panel p{margin:6px 0 14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{flex:1 1 140px;background:#0e4436;color:#fff}
+.btns button.alt{background:#e4dccb;color:#1f1a14}
+.btns button.warn{background:#c8202f}
+.panel ul{padding-left:20px;margin:6px 0 14px}.panel li{margin:4px 0}
+.btns.lvl button{background:#e4dccb;color:#1f1a14}.btns.lvl button.on{background:#c8202f;color:#fff}
+.v{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:0 8px;margin-right:4px}.v.good{background:#2e7d4f;color:#fff}.v.ok{background:#e0a91f;color:#2a1d00}.v.bad{background:#c8202f;color:#fff}
+.tips{background:#efe7d4;border-radius:12px;padding:10px 12px;margin:0 0 14px}.tips b{color:#0e4436}.tips li{margin:6px 0}.tips ul{margin:6px 0 0;padding-left:18px}
+#statT{width:100%;border-collapse:collapse;font-size:15px}#statT th,#statT td{padding:6px 4px;border-bottom:1px solid #e4dccb;text-align:right}#statT th:first-child,#statT td:first-child{text-align:left}#statT th{font-size:13px;color:#5b5346;font-weight:600}#statT td{font-variant-numeric:tabular-nums}#statT td.n{font-weight:700;color:#0e4436}
+.rank{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 12px}.rank span{background:#0e4436;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700}
+</style>
+<div class="sheet" id="ask" hidden><div class="panel"><h2 id="askT"></h2><p id="askP"></p><div class="btns" id="askB"></div></div></div>
+
+<div class="sheet" id="start"><div class="panel">
+  <h2>Siwweström</h2>
+  <p>Wie stark sollen die Computergegner spielen?</p>
+  <div class="btns lvl" id="lvlBtns"></div>
+  <p style="margin-top:16px">Gegen wie viele willst du spielen?</p>
+  <div class="btns lvl" id="oppBtns"></div>
+  <p style="margin-top:16px">Trainer, der nach jeder Runde Tipps gibt:</p>
+  <div class="btns lvl" id="coachBtns"><button data-c="1">An</button><button data-c="0">Aus</button></div>
+  <p style="margin-top:16px">Vibration bei Klopfen, deinem Zug und Rundenende:</p>
+  <div class="btns lvl" id="vibBtns"><button data-v="1">An</button><button data-v="0">Aus</button></div>
+  <div class="btns" style="margin-top:16px"><button id="go">Los geht's</button><button id="btnStats" class="alt">Statistik</button></div>
+  <p style="margin:14px 0 0;text-align:center"><a href="./" style="color:#0e4436;font-weight:700">Online mit Freunden spielen</a></p>
+</div></div>
+
+<div class="sheet" id="stats" hidden><div class="panel">
+  <h2>Statistik</h2>
+  <p>Wie beim Kilometerzähler: Die Spalte „Gesamt“ läuft immer weiter, die erste Spalte kannst du auf null stellen.</p>
+  <table id="statT"></table>
+  <div class="btns" style="margin-top:14px"><button id="statReset" class="warn">Zähler zurücksetzen</button><button id="statOk" class="alt">Schließen</button></div>
+</div></div>
+
+<div class="sheet" id="rules" hidden><div class="panel">
+  <h2>So geht Siwweström</h2>
+  <ul>
+    <li>Ab 3 Spielern, Skatblatt mit 32 Karten. Jeder bekommt 4 Karten. Wer verliert, bekommt Striche, beim 7. Strich ist man raus.</li>
+    <li>Der Spieler neben dem Geber spielt aus. Farbe muss bedient werden. Wer eine Runde gewinnt, gibt in der nächsten.</li>
+    <li>Rangfolge pro Farbe, von niedrig nach hoch:</li>
+  </ul>
+  <div class="rank"><span>B</span><span>D</span><span>K</span><span>A</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+  <ul>
+    <li>Die höchste Karte der ausgespielten Farbe gewinnt den Stich, der Gewinner spielt neu aus.</li>
+    <li><b>Nur der vierte Stich zählt.</b> Wer ihn holt, gewinnt die Runde, alle anderen im Spiel verlieren den Einsatz.</li>
+    <li><b>Klopfen:</b> Wer dran ist, erhöht den Einsatz um 1, aber nie höher, als er selbst noch Striche verträgt. Bluffen ist erlaubt, die Gegner tun es auch. Reihum geht jeder mit, erhöht weiter oder steigt aus. Wer aussteigt, verliert den Einsatz von vor der Erhöhung.</li>
+    <li><b>Arm:</b> Hat jemand 6 Striche, geht es automatisch um 2. Alle anderen spielen mit oder gehen für 1 raus.</li>
+    <li><b>Blind klopfen:</b> Wer 5 Striche hat, darf vor dem Ansehen der Karten auf 3 klopfen. Die anderen spielen um 3 mit oder gehen für 1 raus.</li>
+    <li>Wer 7 Striche hat, scheidet aus. Wer als Letzter übrig bleibt, gewinnt.</li>
+  </ul>
+  <div class="btns"><button id="rulesOk">Verstanden</button></div>
+</div></div>
+
+<script>
+{
+const SUITS=['♣','♠','♥','♦'], RANKS=['B','D','K','A','7','8','9','10'];
+const NAMES=['Michi','Mätti','Kai','Erik','Kö','Maulwurf','Alfons','Hein','Spiggy','Camello','Schwickert'];
+const $=id=>document.getElementById(id);
+// Tempo: 1 = ursprünglich, größer = langsamer
+const PACE=1.87;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*PACE));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cs=c=>SUITS[c.s]+RANKS[c.r];
+const same=(a,b)=>a.s===b.s&&a.r===b.r;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const FULL=[];for(let s=0;s<4;s++)for(let r=0;r<8;r++)FULL.push({s,r});
+
+let G=null, gameId=0;
+const P=()=>G.players;
+const N=()=>G.players.length;
+const seats=(start,pred)=>{const o=[];for(let k=0;k<N();k++){const i=(start+k)%N();if(pred(i))o.push(i)}return o};
+const countIn=()=>P().filter(p=>p.inRound).length;
+function log(t){G.log.push(t);if(G.log.length>3)G.log.shift();render()}
+
+/* ---------- regeln ---------- */
+function legal(hand,trick){
+  if(!trick.length)return hand.map((_,i)=>i);
+  const s=trick[0].c.s, f=hand.map((c,i)=>c.s===s?i:-1).filter(i=>i>=0);
+  return f.length?f:hand.map((_,i)=>i);
+}
+function winnerOf(trick,inR){
+  const live=trick.filter(t=>inR[t.p]);
+  if(!live.length)return -1;
+  const s=live.some(t=>t.c.s===trick[0].c.s)?trick[0].c.s:live[0].c.s;
+  let best=null;for(const t of live)if(t.c.s===s&&(!best||t.c.r>best.c.r))best=t;
+  return best.p;
+}
+
+/* ---------- computer: monte-carlo ---------- */
+// Spielweise in den Simulationen: niedrig abwerfen, hohe Karte für den letzten Stich behalten,
+// den dritten Stich holen, wenn danach noch eine starke Karte bleibt (dann hat man das Aufspiel)
+function policy(st,i){
+  const h=st.hands[i], L=legal(h,st.trick);
+  if(L.length===1)return L[0];
+  if(Math.random()<(G.analyzing||G.pro?.1:.2))return L[Math.random()*L.length|0];
+  let lo=L[0];for(const k of L)if(h[k].r<h[lo].r)lo=k;
+  if(st.trickNo===2&&st.trick.length){
+    const s=st.trick[0].c.s,top=Math.max(...st.trick.filter(t=>t.c.s===s).map(t=>t.c.r));
+    const win=L.filter(k=>h[k].s===s&&h[k].r>top).sort((a,b)=>h[a].r-h[b].r);
+    if(win.length){const rest=h.find((_,k)=>k!==win[0]);if(rest&&rest.r>=6)return win[0]}
+  }
+  return lo;
+}
+function rollout(st,forced,stats){
+  while(true){
+    const done=new Set(st.trick.map(t=>t.p));
+    for(let k=0;k<N();k++){
+      const i=(st.leader+k)%N();
+      if(!st.inR[i]||done.has(i))continue;
+      let idx;
+      if(forced&&forced.p===i){idx=st.hands[i].findIndex(c=>same(c,forced.c));forced=null}
+      else idx=policy(st,i);
+      st.trick.push({p:i,c:st.hands[i].splice(idx,1)[0]});
+    }
+    const w=winnerOf(st.trick,st.inR);
+    if(stats){if(stats.cur===undefined)stats.cur=w;if(st.trickNo===2)stats.lead=w}
+    if(st.trickNo>=3)return w;
+    st.trickNo++;st.leader=w;st.trick=[];
+  }
+}
+function world(me){
+  // Kö schaut heimlich in alle Karten
+  if(G.pro&&isKo(me))return {hands:P().map(p=>p.inRound?p.hand.slice():[]),inR:P().map(p=>!!p.inRound),trick:G.trick.map(t=>({p:t.p,c:t.c})),trickNo:G.trickNo,leader:G.leader};
+  const known=[...P()[me].hand,...G.played];
+  const pool=shuffle(FULL.filter(c=>!known.some(k=>same(k,c))));
+  const hands=P().map((p,i)=>i===me?p.hand.slice():[]);
+  // Spieler mit bekannten Fehlfarben zuerst bedienen, damit genug passende Karten bleiben
+  const others=P().map((p,i)=>i).filter(i=>i!==me&&P()[i].inRound)
+    .sort((a,b)=>G.voids[b].size-G.voids[a].size);
+  for(const j of others)hands[j]=dealFor(j,pool,P()[j].hand.length);
+  return {hands,inR:P().map(p=>!!p.inRound),trick:G.trick.map(t=>({p:t.p,c:t.c})),trickNo:G.trickNo,leader:G.leader};
+}
+// Karten fuer einen Gegner ziehen: keine Farbe, die er nicht bedienen konnte,
+// und wer geklopft hat oder mitgegangen ist, bekommt eher ein starkes Blatt
+function pickN(arr,n){const a=arr.slice();for(let k=0;k<n;k++){const r=k+(Math.random()*(a.length-k)|0);[a[k],a[r]]=[a[r],a[k]]}return a.slice(0,n)}
+function strength(hand){if(!hand.length)return 0;const r=hand.map(c=>c.r).sort((a,b)=>b-a);return(r[0]+(r[1]??0)*.4)/9.8}
+function dealFor(j,pool,n){
+  const v=LVL()>=1?G.voids[j]:new Set(),lvl=LVL()>=2?G.strong[j]:0;
+  const ok=pool.filter(c=>!v.has(c.s));
+  const src=ok.length>=n?ok:pool;
+  let hand=pickN(src,n);
+  // Klopfen kann auch Bluff sein: auf Schwer lernen die Gegner, wie oft jemand blufft
+  const pl=P()[j],bluffRate=(pl.bluffs+1)/(pl.knocks+5);
+  if(lvl&&Math.random()>=bluffRate)for(let t=0;t<14;t++){
+    const s=strength(hand),acc=lvl>=2?.1+.9*s*s:.35+.65*s;
+    if(Math.random()<acc)break;
+    hand=pickN(src,n);
+  }
+  for(const c of hand)pool.splice(pool.findIndex(x=>same(x,c)),1);
+  return hand;
+}
+function estimateWin(me,n=[50,160,320][LVL()]*(G.pro?3:1)){let w=0;for(let k=0;k<n;k++)if(rollout(world(me),null)===me)w++;return w/n}
+// Persönlichkeiten: nur Neigungen, die Rechnung entscheidet weiterhin
+const RISK=i=>P()[i].name==='Kai';                // Kai klopft und geht gern mit
+function style(i,c){
+  if(G.trickNo>=3)return 0;
+  const nm=P()[i].name,hi=c.r/7;
+  if(nm==='Mätti')return -.07*hi;                  // hebt hohe Karten für den Schluss auf
+  if(nm==='Erik')return .07*hi;                    // spielt hoch, um das Aufspiel zu behalten
+  return 0;
+}
+function bestCard(me){
+  const h=P()[me].hand, L=legal(h,G.trick);
+  if(L.length===1)return{idx:L[0],p:estimateWin(me,200)};
+  if(LVL()===0&&Math.random()<.3)return{idx:L[Math.random()*L.length|0],p:estimateWin(me)};
+  const n=Math.max([20,60,80][LVL()],Math.floor([60,200,400][LVL()]*(G.pro?3:1)/L.length));let best={idx:L[0],p:-1};
+  let bs=-9;
+  for(const idx of L){let w=0;for(let k=0;k<n;k++)if(rollout(world(me),{p:me,c:h[idx]})===me)w++;
+    const s=w/n+style(me,h[idx]);if(s>bs){bs=s;best={idx,p:w/n}}}
+  return best;
+}
+// Schwierigkeit: 0 einfach, 1 mittel, 2 schwer
+let LEVEL=1;try{LEVEL=+(localStorage.getItem('sivv-level')??1)}catch(e){}
+// Kö spielt immer als Meister: Schwer, dreimal so gründlich, ohne Leichtsinn
+const isKo=i=>P()[i]?.name==='Kö';
+const LVL=()=>G?.analyzing||G?.pro?2:(G?.level??LEVEL);
+// ---------- Statistik (Gesamt + rücksetzbarer Zähler) und Vibration ----------
+const SKEYS=[['games','Spiele'],['gWon','Spiele gewonnen'],['rounds','Runden'],['rWon','Runden gewonnen'],['lost','Striche kassiert'],['knocks','Geklopft'],['kWon','… davon Runde gewonnen'],['bluffs','… davon geblufft'],['blind','Blind geklopft'],['calls','Mitgegangen'],['folds','Ausgestiegen'],['koGames','Spiele mit Kö'],['koWon','… davon gewonnen']];
+const today=()=>{const d=new Date();return `${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}`};
+let STATS={total:{},trip:{},since:today()};
+try{const s=JSON.parse(localStorage.getItem('sivv-stats'));if(s&&s.total)STATS=s}catch(e){}
+function stat(k,n=1){STATS.total[k]=(STATS.total[k]||0)+n;STATS.trip[k]=(STATS.trip[k]||0)+n;try{localStorage.setItem('sivv-stats',JSON.stringify(STATS))}catch(e){}}
+let VIB=true;try{VIB=localStorage.getItem('sivv-vib')!=='0'}catch(e){}
+function buzz(p){if(!VIB)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+let COACH=false;try{COACH=localStorage.getItem('sivv-coach')==='1'}catch(e){}
+const jitter=a=>(Math.random()-.5)*a*(G?.pro?.3:[3,1.6,1][LVL()]);
+// lohnt Erhöhen? Nur wenn ein anderer aktiver Spieler mehr Leben hat als der aktuelle Einsatz
+const worthRaise=i=>P().some((p,j)=>j!==i&&p.inRound&&p.lives>G.stake);
+
+/* ---------- trainer ---------- */
+// Bewertet deine Entscheidungen mit derselben Rechnung wie die Gegner auf Schwer,
+// aber nur mit dem, was du zu dem Zeitpunkt wissen konntest.
+function analyze(fn){G.coachN++;G.pro=false;G.analyzing=true;try{return fn()}finally{G.analyzing=false}}
+const pct=x=>Math.round(x*100)+'%';
+const SN=['Kreuz','Pik','Herz','Karo'];
+// Ist die Karte die höchste, die in ihrer Farbe noch im Spiel sein kann?
+function isTop(c,hand,played){for(let r=c.r+1;r<8;r++){const x={s:c.s,r};if(!played.some(p=>same(p,x))&&!hand.some(p=>same(p,x)))return false}return true}
+function keepScore(c,hand,played){return isTop(c,hand,played)?10:c.r}
+function coachWhy(t,h,mi,bi,M,B){
+  const mc=h[mi],bc=h[bi],o=[];
+  const playedM=[...G.played,mc],playedB=[...G.played,bc];
+  const restM=h.filter((_,k)=>k!==mi),restB=h.filter((_,k)=>k!==bi);
+  const strongest=(rest,pl)=>rest.reduce((a,c)=>keepScore(c,rest,pl)>keepScore(a,rest,pl)?c:a,rest[0]);
+  // 1. Was bringt der aktuelle Stich?
+  if(t<2&&M.cur>.6)o.push(`${cs(mc)} holt diesen Stich in etwa ${pct(M.cur)} der Fälle, aber Stiche vor dem letzten zählen nicht. Die Karte ist damit für den Schluss verbraucht.`);
+  else if(G.trick.length&&mc.s===G.trick[0].c.s&&M.cur<.05&&mc.r>bc.r)o.push(`${cs(mc)} konnte den Stich ohnehin nicht mehr holen. Dann wirft man besser die kleinste Karte ab und hebt die höhere auf.`);
+  // 2. Welche Karte bleibt für später?
+  if(restM.length&&restB.length){
+    const kM=strongest(restM,playedM),kB=strongest(restB,playedB);
+    if(!same(kM,kB)&&keepScore(kB,restB,playedB)>keepScore(kM,restM,playedM)){
+      const top=isTop(kB,restB,playedB);
+      o.push(`Mit ${cs(bc)} hättest du ${cs(kB)} behalten${top?`, die höchste ${SN[kB.s]}-Karte, die noch im Spiel ist`:''}. So blieb dir als stärkste Karte nur ${cs(kM)}${isTop(kM,restM,playedM)?'':', die noch geschlagen werden kann'}.`);
+    }
+  }
+  // 3. Aufspiel im letzten Stich
+  if(t<=2&&B.lead-M.lead>=.12)o.push(`Mit ${cs(bc)} hättest du im letzten Stich in etwa ${pct(B.lead)} der Fälle selbst ausgespielt, mit ${cs(mc)} nur in ${pct(M.lead)}. Wer ausspielt, bestimmt die Farbe, und die anderen müssen bedienen.`);
+  else if(t===2&&M.lead-B.lead>=.12)o.push(`Mit ${cs(mc)} hattest du zwar öfter das Aufspiel für den letzten Stich, aber die Karte, die dir dafür blieb, war zu schwach.`);
+  if(!o.length)o.push(bc.r<mc.r?'Hohe Karten hebt man lieber für den letzten Stich auf, nur der zählt.':'Hier war die höhere Karte besser, damit du den Stich holst und danach selbst bestimmst, was ausgespielt wird.');
+  return o.slice(0,3).join(' ');
+}
+function coachCard(idx,canKnock){
+  const h=P()[0].hand,L=legal(h,G.trick);
+  // pro Karte: Gewinnchance, wie oft du diesen Stich holst, wie oft du im letzten Stich ausspielst
+  const rates=analyze(()=>L.map(k=>{let w=0,cur=0,lead=0;const n=1500;
+    for(let s=0;s<n;s++){const st={};if(rollout(world(0),{p:0,c:h[k]},st)===0)w++;if(st.cur===0)cur++;if(st.lead===0)lead++}
+    return{k,r:w/n,cur:cur/n,lead:lead/n}}));
+  const best=rates.reduce((a,b)=>b.r>a.r?b:a),mine=rates.find(x=>x.k===idx);
+  const t=G.trickNo;
+  G.track.push({t,mc:h[idx],bc:h[best.k],mine:mine.r,best:best.r});
+  if(best.k!==idx&&best.r-mine.r>=.08){
+    const bc=h[best.k],mc=h[idx];
+    const why=' '+coachWhy(t,h,idx,best.k,mine,best);
+    G.coach.push({d:best.r-mine.r,txt:`<b>Stich ${t+1}:</b> Du hast ${cs(mc)} gelegt (Gewinnchance etwa ${pct(mine.r)}). Mit ${cs(bc)} wären es etwa ${pct(best.r)} gewesen.${why}`});
+  }
+  if(canKnock&&worthRaise(0)&&best.r>.62)
+    bet(best.r>.75?'bad':'ok',`<b>Nicht geklopft</b> (Stich ${t+1}, Gewinnchance etwa ${pct(best.r)}): Hier hättest du klopfen sollen, um den anderen mehr Striche zu verpassen oder sie rauszudrücken.`);
+}
+// Setz-Entscheidungen bewerten: gut / vertretbar / eher schlecht
+const num=x=>x.toFixed(1).replace('.',',');
+function bet(v,txt){G.bets.push({v,txt})}
+function coachKnock(){
+  const p=analyze(()=>estimateWin(0,1500)),k=countIn()-1,lead=!G.trick.length,ns=G.stake+1;
+  const t=`<b>Klopfen auf ${ns}</b> (Stich ${G.trickNo+1}, Gewinnchance etwa ${pct(p)}):`;
+  if(!worthRaise(0))bet('bad',`${t} Das bringt nichts, keiner im Spiel verträgt mehr Striche als den bisherigen Einsatz. Du riskierst nur selbst mehr.`);
+  else if(p>=.5)bet('good',`${t} Mit so einem Blatt genau richtig, die anderen zahlen mehr oder steigen aus.`);
+  else if(p>=.3)bet('ok',`${t} Kann man machen. Wer mitgeht, macht es aber teuer für dich.`);
+  else if(lead&&k>=2&&P()[0].lives>=4)bet('ok',`${t} Als Bluff vertretbar: Du hast das Aufspiel, und bei ${k} Gegnern steigt oft jemand aus.`);
+  else bet('bad',`${t} Mit so schwachen Karten ist das riskant. ${lead?'':'Ohne Aufspiel '}${k<2?'gegen nur einen Gegner ':''}lohnt sich ein Bluff selten.`);
+}
+function coachCall(d,stake,cost){
+  const lv=P()[0].lives,p=analyze(()=>estimateWin(0,1500));
+  const lose=(1-p)*Math.min(stake,lv),fc=Math.min(cost,lv);
+  const nm={go:'Mitgehen',fold:'Aussteigen',up:`Erhöhen auf ${stake+1}`}[d];
+  const t=`<b>${nm}</b> (es ging um ${stake}, Gewinnchance etwa ${pct(p)}):`;
+  if(lv<=cost){bet(d==='fold'?'bad':'good',d==='fold'?`${t} Aussteigen hätte dich genauso aus dem Spiel geworfen. Mitspielen war die einzige Chance.`:`${t} Richtig, Aussteigen hätte dich sowieso aus dem Spiel geworfen.`);return}
+  const cmp=`Im Schnitt ${num(lose)} Striche beim Mitgehen, sicher ${fc} beim Aussteigen.`;
+  if(d==='up'){
+    if(!worthRaise(0))bet('bad',`${t} Erhöhen bringt nichts, keiner im Spiel verträgt mehr Striche als den Einsatz.`);
+    else if(p>=.55)bet('good',`${t} Stark, mit so einer Chance holst du mehr raus.`);
+    else if(p>=.4)bet('ok',`${t} Mutig, aber vertretbar.`);
+    else bet('bad',`${t} Zu riskant: Mit so einer Chance verlierst du im Schnitt mehr, als du gewinnst.`);
+    return;
+  }
+  const diff=d==='go'?fc-lose:lose-fc;
+  bet(diff>.3?'good':diff>-.3?'ok':'bad',`${t} ${cmp}`);
+}
+// Blick auf die ganze Runde: Verlauf der Gewinnchance, Reihenfolge der Karten, Wendepunkt
+function coachRound(){
+  const T=G.track,o=[];
+  if(!T.length)return '';
+  const start=T[0].best,end=T[T.length-1].mine;
+  o.push(`Deine Gewinnchance lag nach deinem ersten Zug bei etwa ${pct(T[0].mine)}${T.length>1?`, vor deinem letzten Zug bei etwa ${pct(end)}`:''}. Mit bestem Spiel waren zu Beginn etwa ${pct(start)} drin.`);
+  const order=G.laid[0].map(x=>cs(x.c)).join(' → ');
+  if(G.laid[0].length>1)o.push(`Deine Reihenfolge: ${order}.`);
+  const topR=Math.max(...G.startHand.map(c=>c.r)),top=G.startHand.find(c=>c.r===topR);
+  const pos=G.laid[0].findIndex(x=>same(x.c,top));
+  if(pos>=0&&pos<2&&G.trickWins[pos]!==0&&G.laid[0].length===4)
+    o.push(`Deine stärkste Karte ${cs(top)} ist schon im ${pos+1}. Stich ohne Stichgewinn weggegangen. Im letzten Stich fehlte sie dir dann.`);
+  else if(pos===3)o.push(`Gut: Deine stärkste Karte ${cs(top)} hast du bis zum letzten Stich aufgehoben.`);
+  if(G.laid[0].length===4){
+    if(G.trickWins[2]===0)o.push('Du hast den dritten Stich geholt und hattest damit im letzten Stich das Aufspiel.');
+    else{const t3=T.find(x=>x.t===2);if(t3&&t3.bc.r>t3.mc.r&&t3.best-t3.mine>=.08)o.push('Im dritten Stich hättest du mit einer höheren Karte das Aufspiel für den letzten Stich holen können.')}
+  }
+  const worst=T.reduce((a,b)=>(b.best-b.mine)>(a.best-a.mine)?b:a);
+  if(worst.best-worst.mine>=.08)o.push(`Der entscheidende Moment war Stich ${worst.t+1}: Mit ${cs(worst.bc)} statt ${cs(worst.mc)} wärst du von ${pct(worst.mine)} auf ${pct(worst.best)} gekommen.`);
+  else o.push(`Deine Reihenfolge war insgesamt stimmig, ich sehe keinen klaren Fehler.${start-end>.25?' Dass deine Chance gesunken ist, lag an den Karten der Gegner, nicht an deinen Zügen.':''}`);
+  return `<p style="margin:6px 0 4px"><b>Runde insgesamt</b></p><p style="margin:0">${o.join(' ')}</p>`;
+}
+function coachHTML(){
+  const t=G.coach.sort((a,b)=>b.d-a.d).slice(0,3);
+  const B=G.bets||[],L={good:'gut',ok:'vertretbar',bad:'eher schlecht'};
+  const bets=B.length?`<p style="margin:10px 0 0"><b>Setzen</b></p><ul>${B.map(b=>`<li><span class="v ${b.v}">${L[b.v]}</span> ${b.txt}</li>`).join('')}</ul>`:'';
+  return `<div class="tips"><b>Trainer</b>${coachRound()}${bets}${t.length?'<p style="margin:10px 0 0"><b>Einzelne Züge</b></p>':''}${t.length?`<ul>${t.map(x=>`<li>${x.txt}</li>`).join('')}</ul>`:(G.track.length||B.length?'':'<p style="margin:6px 0 0">Gut gespielt, ich sehe keinen klaren Fehler in dieser Runde.</p>')}</div>`;
+}
+
+/* ---------- ablauf ---------- */
+function newGame(nOpp){
+  const id=++gameId;
+  const players=[{name:'Du',human:true,lives:7}];
+  // Namen ziehen ohne Zurücklegen; Kö kommt nur mit 20 % des Gewichts der anderen dran
+  const pool=NAMES.map(n=>({n,w:n==='Kö'?.2:1}));
+  for(let k=0;k<nOpp;k++){let r=Math.random()*pool.reduce((s,x)=>s+x.w,0),j=0;while(r>=pool[j].w&&j<pool.length-1){r-=pool[j].w;j++}
+    players.push({name:pool.splice(j,1)[0].n,human:false,lives:7})}
+  players.forEach(p=>{p.hand=[];p.inRound=false;p.status='';p.knocks=0;p.bluffs=0});
+  G={id,level:LEVEL,players,dealer:Math.random()*players.length|0,stake:1,trick:[],trickNo:0,played:[],leader:0,lastRaiser:-1,log:[],turn:-1,hideHuman:false,roundOver:false,trickWin:-1,human:null};
+  closeAsk();render();fit();
+  loop(id).catch(e=>{if(e!=='abort')console.error(e)});
+}
+const alive=()=>P().filter(p=>p.lives>0).length;
+function guard(id){if(!G||G.id!==id)throw 'abort'}
+
+async function loop(id){
+  while(alive()>1){
+    await round(id);guard(id);
+    G.dealer=P()[G.roundWinner]?.lives>0?G.roundWinner:seats((G.dealer+1)%N(),i=>P()[i].lives>0)[0];
+  }
+  const w=P().find(p=>p.lives>0);
+  G.turn=-1;render();
+  stat('games');if(w.human)stat('gWon');
+  if(P().some(p=>p.name==='Kö')){stat('koGames');if(w.human)stat('koWon')}
+  buzz(w.human?[120,60,120,60,300]:200);
+  await ask(w.human?'Gewonnen!':'Spiel vorbei',w.human?'Du bist als Einziger übrig geblieben. Glückwunsch!':`${w.name} ist als Letzter übrig und gewinnt.`,[['Nochmal spielen','again']]);
+  guard(id);newGame(N()-1);
+}
+
+async function round(id){
+  const ps=P();
+  const deck=shuffle(FULL.map(c=>({...c})));
+  ps.forEach(p=>{p.inRound=p.lives>0;p.hand=[];p.status=p.lives>0?'':'weg'});
+  const order=seats((G.dealer+1)%N(),i=>ps[i].lives>0);
+  for(let k=0;k<4;k++)for(const i of order)ps[i].hand.push(deck.pop());
+  order.forEach(i=>ps[i].hand.sort((a,b)=>a.s-b.s||a.r-b.r));
+  Object.assign(G,{coach:[],coachN:0,laid:ps.map(()=>[]),trickWins:[],voids:ps.map(()=>new Set()),strong:ps.map(()=>0),stake:1,trick:[],played:[],trickNo:0,leader:order[0],lastRaiser:-1,roundOver:false,trickWin:-1,turn:-1});
+  G.lifeStart=ps[0].lives;G.hideHuman=ps[0].lives===2;G.startHand=ps[0].hand.slice();G.track=[];G.bets=[];
+  G.log=[];log(`${ps[G.dealer].name} gibt.`);await sleep(700);guard(id);
+
+  // blind klopfen
+  let blind=-1;
+  for(const i of order){
+    if(ps[i].lives!==2)continue;
+    G.turn=i;render();
+    let yes;
+    if(ps[i].human)yes=await ask('Blind klopfen?','Du hast 5 Striche. Du kannst jetzt auf 3 klopfen, ohne deine Karten anzusehen.',[['Blind auf 3','y','warn'],['Karten ansehen','n','alt']],true)==='y';
+    else{await sleep(600);yes=Math.random()<.3}
+    guard(id);
+    if(yes){blind=i;break}
+  }
+  if(blind!==0)G.hideHuman=false;
+  const bimm=order.filter(i=>ps[i].lives===1);
+  if(blind>=0){
+    G.stake=3;G.lastRaiser=blind;ps[blind].status='blind';
+    if(blind===0)stat('blind');buzz([60,40,60]);knockFx(blind);
+    log(`${ps[blind].name} klopft blind auf 3!`);await sleep(900);guard(id);
+    await playOrFold(id,seats((blind+1)%N(),i=>ps[i].inRound&&i!==blind&&ps[i].lives!==1),`${ps[blind].name} hat blind auf 3 geklopft.`);
+    G.hideHuman=false;
+  }else if(bimm.length){
+    G.stake=2;bimm.forEach(i=>ps[i].status='bimmelt');
+    const nm=bimm.map(i=>ps[i].name).join(' und ');
+    const arm=bimm.length===1&&bimm[0]===0?'Du bist arm':`${nm} ${bimm.length>1?'sind':'ist'} arm`;
+    buzz(80);
+    log(`${arm} – es geht um 2.`);await sleep(900);guard(id);
+    await playOrFold(id,order.filter(i=>ps[i].lives!==1),`${arm}, es geht um 2.`);
+  }
+  render();
+  checkSolo();
+
+  let leader=order.find(i=>ps[i].inRound);
+  for(let t=0;t<4&&!G.roundOver;t++){
+    Object.assign(G,{trickNo:t,trick:[],leader,trickWin:-1,hold:t});render();
+    for(const i of seats(leader,()=>true)){
+      if(G.roundOver)break;
+      if(!ps[i].inRound||G.trick.some(x=>x.p===i))continue;
+      await turn(id,i);guard(id);
+    }
+    if(G.roundOver)break;
+    const w=winnerOf(G.trick,ps.map(p=>p.inRound));
+    G.trickWin=w;G.trickWins[t]=w;G.turn=-1;
+    log(t<3?`${ps[w].name} ${w===0?'holst':'holt'} Stich ${t+1}${w===0?' und spielst':' und spielt'} aus.`:`${ps[w].name} ${w===0?'holst':'holt'} den letzten Stich!`);
+    await sleep(t<3?1300:1500);guard(id);
+    await collect();guard(id);
+    leader=w;
+    if(t===3){G.roundOver=true;G.roundWinner=w}
+  }
+  G.hold=-1;
+  // abrechnen + merken, wer mit schwachen Karten geklopft hat
+  ps.forEach((p,i)=>{if(G.strong[i]===2&&p.status!=='blind'&&G.laid[i].length===4){p.knocks++;if(Math.max(...G.laid[i].map(x=>x.c.r))<6)p.bluffs++}});
+  const w=G.roundWinner, losers=ps.filter((p,i)=>p.inRound&&i!==w);
+  losers.forEach(p=>p.lives=Math.max(0,p.lives-G.stake));
+  G.turn=-1;render();
+  if(G.lifeStart>0){
+    stat('rounds');if(w===0)stat('rWon');stat('lost',G.lifeStart-ps[0].lives);
+    if(G.strong[0]===2&&ps[0].status!=='blind'){if(w===0)stat('kWon');if(G.laid[0].length===4&&Math.max(...G.laid[0].map(x=>x.c.r))<6)stat('bluffs')}
+    buzz(w===0?[80,50,80]:150);
+  }
+  const lines=losers.map(p=>`${p.name}: −${G.stake} (noch ${p.lives})`).join('<br>');
+  const out=ps.filter(p=>p.lives===0&&p.status!=='weg');
+  const extra=out.length?`<br><br>Ausgeschieden: ${out.map(p=>p.name).join(', ')}`:'';
+  await ask(w===0?'Runde gewonnen!':`${ps[w].name} gewinnt die Runde`,(lines||'Alle anderen sind ausgestiegen.')+extra+(COACH&&G.coachN?coachHTML():''),[['Weiter','ok']]);
+  guard(id);
+}
+
+function checkSolo(){if(countIn()===1){G.roundOver=true;G.roundWinner=P().findIndex(p=>p.inRound)}}
+function fold(i,cost){
+  const p=P()[i];p.lives=Math.max(0,p.lives-cost);p.inRound=false;p.status='raus';
+  log(`${p.name} ${i===0?'steigst':'steigt'} aus (−${cost}).`);
+}
+
+async function playOrFold(id,queue,why){
+  for(const i of queue){
+    const p=P()[i];if(!p.inRound||countIn()<=1)continue;
+    G.turn=i;render();
+    let play;
+    if(p.human)play=await ask('Mitspielen?',`${esc(why)} Spielst du um ${G.stake} mit oder gehst du für 1 raus?`,[['Mitspielen','y'],['Raus (−1)','n','alt']],true)==='y';
+    if(p.human){stat(play?'calls':'folds');if(COACH)coachCall(play?'go':'fold',G.stake,1)}
+    else{await sleep(750);G.pro=isKo(i);const w=estimateWin(i);play=p.lives<=1||(1-w)*G.stake<1.25*(RISK(i)?1.5:1)+jitter(.5)}
+    guard(id);
+    if(play)G.strong[i]=Math.max(G.strong[i],1);
+    if(play)log(`${p.name} ${i===0?'spielst':'spielt'} mit.`);else fold(i,1);
+  }
+  G.turn=-1;
+}
+
+async function raise(id,i){
+  const ps=P();let prev=G.stake;G.stake++;G.lastRaiser=i;
+  G.strong[i]=2;if(i===0)stat('knocks');else buzz([60,40,60]);
+  knockFx(i);
+  log(`${ps[i].name} ${i===0?'klopfst':'klopft'} – jetzt um ${G.stake}!`);await sleep(800);guard(id);
+  let q=seats((i+1)%N(),j=>ps[j].inRound&&j!==i);
+  while(q.length){
+    const j=q.shift(),p=ps[j];if(!p.inRound||countIn()<=1)continue;
+    G.turn=j;render();
+    const canR=G.stake+1<=p.lives;let d;
+    if(p.human){
+      const o=[['Mitgehen','go']];if(canR)o.push([`Erhöhen auf ${G.stake+1}`,'up','warn']);o.push([`Raus (−${prev})`,'fold','alt']);
+      d=await ask('Geklopft!',`${esc(ps[G.lastRaiser].name)} hat geklopft, es geht um ${G.stake}. Steigst du aus, verlierst du ${prev}.`,o,true);
+      if(COACH)coachCall(d,G.stake,prev);
+    }else{
+      await sleep(800);G.pro=isKo(j);const w=estimateWin(j);
+      if(canR&&worthRaise(j)&&(w>(RISK(j)?.55:.7)&&Math.random()<.65||w>.4&&Math.random()<[0,.04,.08][LVL()]*(RISK(j)?3:1)))d='up';
+      else if(p.lives<=prev||(1-w)*G.stake<prev*1.2*(RISK(j)?1.5:1)+jitter(.4))d='go';else d='fold';
+    }
+    guard(id);
+    if(j===0)stat(d==='fold'?'folds':d==='up'?'knocks':'calls');
+    if(d==='up'&&j!==0)buzz([60,40,60]);
+    if(d==='fold')fold(j,prev);
+    if(d!=='fold')G.strong[j]=Math.max(G.strong[j],d==='up'?2:1);
+    if(d==='fold'){}
+    else if(d==='go')log(`${p.name} ${j===0?'gehst':'geht'} mit.`);
+    else{prev=G.stake;G.stake++;G.lastRaiser=j;knockFx(j);log(`${p.name} ${j===0?'gehst':'geht'} mit und ${j===0?'erhöhst':'erhöht'} auf ${G.stake}!`);
+      q=seats((j+1)%N(),k=>ps[k].inRound&&k!==j);await sleep(500)}
+    await sleep(250);
+  }
+  checkSolo();
+}
+
+async function turn(id,i){
+  const p=P()[i];const canK=()=>G.lastRaiser!==i&&countIn()>1&&G.stake+1<=p.lives;
+  G.turn=i;render();
+  if(p.human){
+    while(true){
+      const ck=canK(),a=await humanMove(ck);guard(id);
+      if(a==='knock'){if(COACH)coachKnock();await raise(id,i);guard(id);if(G.roundOver||!p.inRound)return;G.turn=i;render();continue}
+      if(COACH)coachCard(a,ck);
+      play(i,a);return;
+    }
+  }
+  await sleep(700);guard(id);
+  G.pro=isKo(i);let b=bestCard(i);
+  const k=countIn();
+  // Bluff: eher mit Aufspiel, bei vielen Mitspielern und wenn man genug Leben hat
+  const bluff=[.02,.06,.1][LVL()]*(1+.4*(k-2))*(G.trick.length?1:1.6)*(p.lives>=4?1:.4)*(RISK(i)?2.5:1);
+  if(canK()&&worthRaise(i)&&(b.p>Math.max(.58,1/k+.32)-(RISK(i)?.12:0)+jitter(.08)||Math.random()<bluff)){
+    await raise(id,i);guard(id);if(G.roundOver||!p.inRound)return;G.turn=i;render();await sleep(500);G.pro=isKo(i);b=bestCard(i);
+  }
+  play(i,b.idx);
+}
+/* ---------- animation: Karte fliegt in die Mitte, danach auf den Ablagestapel ---------- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+// An den Bildschirm anpassen: alles hat feste Höhen, und wenn es nicht passt, wird das Ganze verkleinert
+let Z=1;
+function fit(){
+  const a=$('app'),c=$('center');
+  a.style.zoom=1;a.style.height='auto';c.style.flex='none';
+  const need=a.scrollHeight;
+  c.style.flex='';
+  Z=Math.min(1,innerHeight/need);
+  a.style.zoom=Z;a.style.height=(innerHeight/Z)+'px';
+  const n=G?N():4,w=Math.min(innerWidth/Z,760)-24;
+  $('trick').style.setProperty('--tw',Math.max(40,Math.min(68,Math.floor((w-(n-1)*8)/n)))+'px');
+}
+addEventListener('resize',()=>fit());
+const seatEl=i=>i===0?$('me'):$('opps').children[i-1];
+function srcRect(i,idx){
+  const el=i===0?$('hand').children[idx]:(seatEl(i)?.querySelector('.backs b:last-child')||seatEl(i));
+  return el?el.getBoundingClientRect():null;
+}
+const mid=r=>[r.left+r.width/2,r.top+r.height/2];
+function flyIn(el,from){
+  if(!el||!from||RM.matches)return;
+  const to=el.getBoundingClientRect(),[ax,ay]=mid(from),[bx,by]=mid(to);
+  el.animate([{transform:`translate(${(ax-bx)/Z}px,${(ay-by)/Z}px) scale(${from.width/to.width})`,opacity:.85},{transform:'none',opacity:1}],{duration:700,easing:'cubic-bezier(.25,.6,.3,1)'});
+}
+async function collect(){
+  const slots=[...$('trick').children];
+  const items=G.trick.map((t,k)=>({p:t.p,c:t.c,r:slots[k]?.querySelector('.card')?.getBoundingClientRect()}));
+  G.hold=-1;G.trick=[];render();
+  if(RM.matches||!items.length)return;
+  await Promise.all(items.map(it=>{
+    const m=seatEl(it.p)?.querySelector('.laid .mini:last-child');
+    if(!m||!it.r)return;
+    const w=document.createElement('div');w.innerHTML=cardHTML(it.c);const el=w.firstElementChild;
+    Object.assign(el.style,{position:'fixed',left:it.r.left+'px',top:it.r.top+'px',margin:0,zIndex:8,animation:'none',pointerEvents:'none',transformOrigin:'0 0'});
+    document.body.appendChild(el);m.style.visibility='hidden';
+    const to=m.getBoundingClientRect(),w0=el.offsetWidth||68;
+    return el.animate([{transform:`scale(${it.r.width/w0})`},{transform:`translate(${to.left-it.r.left}px,${to.top-it.r.top}px) scale(${to.width/w0})`}],{duration:450,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'})
+      .finished.catch(()=>{}).then(()=>{el.remove();m.style.visibility=''});
+  }));
+}
+function play(i,idx){
+  const from=srcRect(i,idx);
+  const prev=[...$('trick').querySelectorAll('.card')].map(e=>[e,e.getBoundingClientRect()]);
+  const c=P()[i].hand.splice(idx,1)[0];
+  if(G.trick.length&&c.s!==G.trick[0].c.s)G.voids[i].add(G.trick[0].c.s);
+  G.trick.push({p:i,c});G.laid[i].push({c,t:G.trickNo});G.played.push(c);render();
+  flyIn($('trick').lastElementChild?.querySelector('.card'),from);
+  // schon liegende Karten gleiten an ihren neuen Platz statt zu springen
+  if(!RM.matches)for(const[e,r]of prev){const n=e.getBoundingClientRect(),dx=(r.left-n.left)/Z,dy=(r.top-n.top)/Z;
+    if(dx||dy)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:350,easing:'ease-out',composite:'add'})}
+}
+
+/* ---------- eingaben ---------- */
+let askRes=null;
+function ask(t,html,opts,inline){
+  const k=inline?'dec':'ask';
+  $(k+'T').textContent=t;$(k+'P').innerHTML=html;
+  $(k+'B').innerHTML=opts.map(([l,v,c])=>`<button data-v="${v}" class="${c||''}">${esc(l)}</button>`).join('');
+  $(inline?'decide':'ask').hidden=false;if(inline)buzz(25);
+  return new Promise(r=>askRes=r);
+}
+function closeAsk(){$('ask').hidden=true;$('decide').hidden=true;askRes=null}
+for(const id of ['askB','decB'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!askRes)return;const r=askRes;closeAsk();r(b.dataset.v)});
+
+function humanMove(canKnock){
+  buzz(25);
+  return new Promise(r=>{G.human={r,canKnock,legal:legal(P()[0].hand,G.trick)};render()});
+}
+function resolveHuman(v){if(!G||!G.human)return;const r=G.human.r;G.human=null;render();r(v)}
+$('hand').addEventListener('click',e=>{const c=e.target.closest('.card.play');if(c)resolveHuman(+c.dataset.i)});
+$('hand').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('.card.play');if(c){e.preventDefault();resolveHuman(+c.dataset.i)}}});
+$('knock').addEventListener('click',()=>resolveHuman('knock'));
+
+/* ---------- darstellung ---------- */
+const cardHTML=(c,cls='',attr='')=>`<div class="card ${c.s>=2?'red':''} ${cls}" ${attr}><div class="tl">${RANKS[c.r]}<span>${SUITS[c.s]}</span></div><div class="mid">${SUITS[c.s]}</div></div>`;
+// Strichliste der verlorenen Leben: 4 Striche, der 5. quer durch
+function livesHTML(n){
+  const lost=7-n;let x=2,o='';
+  for(let k=0;k<lost;k++){
+    if(k%5===4){o+=`<line class="q" x1="${x-30}" y1="17" x2="${x-4}" y2="5"/>`;x+=6}
+    else{const t=(k*7%3)-1;o+=`<line x1="${x+t*.6}" y1="2" x2="${x-t*.4}" y2="20"/>`;x+=7}
+  }
+  const label=n>0?`noch ${n}`:'tot';
+  return `<div class="lives" aria-label="${lost} von 7 Strichen">${lost?`<svg viewBox="0 0 ${Math.max(x,4)} 22" width="${Math.max(x,4)}">${o}</svg>`:''}<span>${lost?'':'keine Striche · '}${label}</span></div>`;
+}
+function chips(i){
+  const p=P()[i],o=[];
+  if(i===G.dealer)o.push('<span class="chip">Geber</span>');
+  if(p.lives<=0)o.push('<span class="chip r">ausgeschieden</span>');
+  else if(p.status==='raus')o.push('<span class="chip r">raus</span>');
+  else if(p.status==='bimmelt')o.push('<span class="chip b">ist arm</span>');
+  else if(p.status==='blind')o.push('<span class="chip b">blind</span>');
+  if(G.lastRaiser===i&&p.inRound)o.push('<span class="chip g">geklopft</span>');
+  return o.join('');
+}
+// gelegte Karten eines Spielers in dieser Runde, Stich-Gewinner gelb umrandet
+function laidHTML(i){
+  const L=(G.laid?.[i]||[]).filter(x=>x.t!==G.hold);
+  if(!L.length)return '<div class="laid none">noch nichts gelegt</div>';
+  return `<div class="laid">${L.map(x=>`<div class="mini ${x.c.s>=2?'red':''} ${G.trickWins[x.t]===i?'won':''} ${x.t===G.trickNo&&G.trickWins[x.t]===undefined?'now':''}" title="Stich ${x.t+1}"><small>${x.t+1}</small>${RANKS[x.c.r]}<span>${SUITS[x.c.s]}</span></div>`).join('')}</div>`;
+}
+// Stich-Karten nur ergänzen statt neu zeichnen, damit laufende Animationen nicht abbrechen
+function renderTrick(){
+  const box=$('trick'),ps=P();
+  if(box.children.length>G.trick.length)box.innerHTML='';
+  G.trick.forEach((t,k)=>{
+    let el=box.children[k];
+    if(!el){const w=document.createElement('div');w.innerHTML=`<div class="slot">${cardHTML(t.c)}<span></span></div>`;el=w.firstElementChild;box.appendChild(el)}
+    const cls=`slot ${k===0?'led':''} ${G.trickWin===t.p?'win':''} ${!ps[t.p].inRound?'dead':''}`;
+    if(el.className!==cls)el.className=cls;
+    const lb=k===0?'<b>aufgespielt</b>':'',sp=el.querySelector(':scope>span');
+    if(sp.innerHTML!==lb)sp.innerHTML=lb;
+  });
+}
+// Comic-Klopfen über dem Platz des Spielers
+function knockFx(i){
+  const s=seatEl(i);if(!s)return;const r=s.getBoundingClientRect();
+  const el=document.createElement('div');el.className='bang';
+  const pts=[];for(let k=0;k<28;k++){const a=k/28*Math.PI*2,R=k%2?.6:(k%4?1:.9);pts.push(`${(75+Math.cos(a)*72*R).toFixed(1)},${(55+Math.sin(a)*52*R).toFixed(1)}`)}
+  el.innerHTML=`<svg viewBox="0 0 150 110" aria-hidden="true"><polygon points="${pts.join(' ')}" fill="#f2b632" stroke="#2a1d00" stroke-width="3" stroke-linejoin="round"/></svg><b>KLOPF!</b>`;
+  el.style.left=(r.left+r.width/2)+'px';el.style.top=(r.top+Math.min(r.height/2,60))+'px';
+  document.body.appendChild(el);
+  const T=(s,d)=>`translate(-50%,-50%) scale(${s}) rotate(${d}deg)`;
+  const kf=RM.matches?[{opacity:1},{opacity:1,offset:.8},{opacity:0}]:
+    [{transform:T(.2,-25),opacity:0},{transform:T(1.18,6),opacity:1,offset:.16},{transform:T(.95,-5),offset:.28},{transform:T(1.06,4),offset:.4},{transform:T(1,0),opacity:1,offset:.8},{transform:T(.85,0),opacity:0}];
+  el.animate(kf,{duration:1200,easing:'ease-out',fill:'forwards'}).finished.then(()=>el.remove(),()=>el.remove());
+}
+function render(){
+  if(!G)return;
+  const ps=P();
+  $('opps').innerHTML=ps.slice(1).map((p,k)=>{const i=k+1;
+    return `<div class="seat ${G.turn===i?'turn':''} ${!p.inRound?'out':''}"><div class="nm">${esc(p.name)} ${chips(i)}</div>${livesHTML(p.lives)}<div class="backs">${p.hand.map(()=>'<b></b>').join('')}</div>${laidHTML(i)}</div>`}).join('');
+  $('stake').innerHTML=`Es geht um <em>${G.stake}</em>`;
+  $('trickinfo').textContent=ps.some(p=>p.inRound)?(G.trickNo<3?`Stich ${G.trickNo+1} von 4`:'Letzter Stich – der zählt!'):'';
+  renderTrick();
+  const thOld=G.trick.map((t,k)=>`<div class="slot ${k===0?'led':''} ${G.trickWin===t.p?'win':''} ${!ps[t.p].inRound?'dead':''}">${cardHTML(t.c)}<span>${esc(ps[t.p].name)}${k===0?' · <b>ausgespielt</b>':''}</span></div>`).join('');
+
+  $('log').innerHTML=G.log.map(l=>`<div>${esc(l)}</div>`).join('');
+  const me=ps[0];
+  $('me').className=G.turn===0?'turn':'';
+  $('meinfo').innerHTML=`<div class="nm" style="font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Du ${chips(0)}</div>${livesHTML(me.lives)}${laidHTML(0)}`;
+  const H=G.human;
+  $('hand').innerHTML=me.hand.map((c,i)=>{
+    if(G.hideHuman)return '<div class="card back"></div>';
+    const ok=H&&H.legal.includes(i);
+    return cardHTML(c,H?(ok?'play':'dim'):'',ok?`data-i="${i}" tabindex="0" role="button" aria-label="${cs(c)} spielen"`:'');
+  }).join('');
+  const kb=$('knock');kb.hidden=!(H&&H.canKnock);kb.textContent=`Klopfen auf ${G.stake+1}`;
+}
+
+/* ---------- start ---------- */
+const LNAMES=['Einfach','Mittel','Schwer'];
+function drawLvl(){$('lvlBtns').innerHTML=LNAMES.map((t,k)=>`<button data-l="${k}" class="${k===LEVEL?'on':''}" aria-pressed="${k===LEVEL}">${t}</button>`).join('')}
+drawLvl();
+$('lvlBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LEVEL=+b.dataset.l;try{localStorage.setItem('sivv-level',LEVEL)}catch(e){}drawLvl()});
+// Standardspiel: 3 Gegner
+let OPP=3;
+function drawOpp(){$('oppBtns').innerHTML=[2,3,4,5].map(n=>`<button data-n="${n}" class="${n===OPP?'on':''}" aria-pressed="${n===OPP}">${n} Gegner</button>`).join('')}
+drawOpp();
+$('oppBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;OPP=+b.dataset.n;drawOpp()});
+function drawVib(){for(const x of $('vibBtns').children){const on=(x.dataset.v==='1')===VIB;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}}
+drawVib();
+$('vibBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;VIB=b.dataset.v==='1';try{localStorage.setItem('sivv-vib',VIB?'1':'0')}catch(e){}drawVib();buzz(40)});
+function drawStats(){
+  const T=STATS.total,R=STATS.trip;
+  $('statT').innerHTML=`<tr><th></th><th>seit ${esc(STATS.since)}</th><th>Gesamt</th></tr>`+SKEYS.map(([k,l])=>`<tr><td>${l}</td><td class="n">${R[k]||0}</td><td>${T[k]||0}</td></tr>`).join('');
+}
+let resetArmed=false;
+$('btnStats').addEventListener('click',()=>{resetArmed=false;$('statReset').textContent='Zähler zurücksetzen';drawStats();$('stats').hidden=false});
+$('statOk').addEventListener('click',()=>$('stats').hidden=true);
+$('statReset').addEventListener('click',()=>{
+  if(!resetArmed){resetArmed=true;$('statReset').textContent='Wirklich auf null stellen?';return}
+  STATS.trip={};STATS.since=today();try{localStorage.setItem('sivv-stats',JSON.stringify(STATS))}catch(e){}
+  resetArmed=false;$('statReset').textContent='Zähler zurücksetzen';drawStats();
+});
+$('go').addEventListener('click',()=>{$('start').hidden=true;newGame(OPP)});
+$('btnNew').addEventListener('click',()=>{gameId++;if(G)G.id=-1;closeAsk();$('start').hidden=false});
+function drawCoach(){for(const x of $('coachBtns').children){const on=(x.dataset.c==='1')===COACH;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}const b=$('btnCoach');b.classList.toggle('on',COACH);b.setAttribute('aria-pressed',COACH);b.textContent='Trainer'}
+drawCoach();
+$('btnCoach').addEventListener('click',()=>{COACH=!COACH;try{localStorage.setItem('sivv-coach',COACH?'1':'0')}catch(e){}drawCoach();
+  if(G&&G.log)log(COACH?'Trainer ist an – Tipps gibt es am Ende der Runde.':'Trainer ist aus.')});
+$('coachBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;COACH=b.dataset.c==='1';try{localStorage.setItem('sivv-coach',COACH?'1':'0')}catch(e){}drawCoach()});
+$('btnRules').addEventListener('click',()=>$('rules').hidden=false);
+$('rulesOk').addEventListener('click',()=>$('rules').hidden=true);
+fit();
+}
+</script>
+</body>
+</html>
