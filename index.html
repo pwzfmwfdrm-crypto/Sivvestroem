@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sivveström online</title>
-<meta name="description" content="Das Eifeler Kartenspiel Sivveström online mit Freunden: einen Tisch eröffnen, Freunde treten mit einem kurzen Code bei, und jeder spielt auf dem eigenen Handy mit den eigenen Karten. Skatblatt, vier Karten pro Spieler, Strichliste bis sieben, gelegte Karten liegen vor jedem Spieler, nur der letzte Stich zählt, mit Klopfen, Bimmeln und blind Klopfen. Grüner Spieltisch mit gezeichneten Karten. Auch bekannt als Siebenström oder Stichspiel.">
+<title>Siwweström</title>
+<meta name="description" content="Das Eifeler Kartenspiel Siwweström mit Freunden: einen Tisch eröffnen, Freunde treten mit einem kurzen Code bei, und jeder spielt auf dem eigenen Handy mit den eigenen Karten. Skatblatt, vier Karten pro Spieler, Strichliste bis sieben, gelegte Karten liegen vor jedem Spieler, nur der letzte Stich zählt, mit Klopfen, Bimmeln und blind Klopfen. Grüner Spieltisch mit gezeichneten Karten. Auch bekannt als Siebenström oder Stichspiel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -110,7 +110,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 <body>
 <div id="app">
 <header>
-  <h1>Sivveström online<small id="sub">Kartenspiel aus Ulmen in der Eifel</small></h1>
+  <h1>Siwweström<small id="sub">Kartenspiel aus Ulmen in der Eifel</small></h1>
   <div style="display:flex;gap:6px"><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnLeave" hidden>Verlassen</button></div>
 </header>
 <div id="opps"></div>
@@ -131,7 +131,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 <div class="sheet" id="ask" hidden><div class="panel"><h2 id="askT"></h2><div id="askP"></div><div class="btns" id="askB"></div></div></div>
 
 <div class="sheet" id="start"><div class="panel">
-  <h2>Sivveström online</h2>
+  <h2>Siwweström</h2>
   <p>Spiel mit deinen Freunden, jeder auf seinem eigenen Handy.</p>
   <label for="nm">Dein Name am Tisch</label>
   <input id="nm" maxlength="16" autocomplete="nickname" placeholder="z. B. Mätti">
@@ -156,7 +156,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 </div></div>
 
 <div class="sheet" id="rules" hidden><div class="panel">
-  <h2>So geht Sivveström</h2>
+  <h2>So geht Siwweström</h2>
   <ul>
     <li>Ab 3 Spielern, Skatblatt mit 32 Karten. Jeder bekommt 4 Karten. Wer verliert, bekommt Striche, beim 7. Strich ist man raus.</li>
     <li>Der Spieler neben dem Geber spielt aus. Farbe muss bedient werden.</li>
@@ -578,7 +578,7 @@ function render(){
   if(!S){
     $('opps').innerHTML='';$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
     $('hand').innerHTML='';$('meinfo').textContent='';$('mylaid').innerHTML='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
-    $('stake').innerHTML='Es geht um <em>1</em>';$('me').className='';document.title='Sivveström online';return;
+    $('stake').innerHTML='Es geht um <em>1</em>';$('me').className='';document.title='Siwweström';return;
   }
   const ps=S.players,my=mySeat(),view=my>=0?my:0,n=ps.length;
   const others=[];for(let k=1;k<=n;k++){const i=(view+k)%n;if(my<0||i!==my)others.push(i)}
@@ -594,7 +594,7 @@ function render(){
   const turnName=S.turn>=0?ps[S.turn].name:'';
   const waitTxt={blind:'überlegt, ob blind geklopft wird',decide:'entscheidet: mitspielen oder raus',raise:'entscheidet nach dem Klopfen',play:'ist am Zug'}[S.phase];
   $('wait').textContent=S.phase==='over'?'':(S.turn===my?'Du bist dran!':(turnName?`${turnName} ${waitTxt}…`:''));
-  document.title=(S.turn===my&&my>=0?'● Du bist dran · ':'')+'Sivveström online';
+  document.title=(S.turn===my&&my>=0?'● Du bist dran · ':'')+'Siwweström';
 
   // eigene hand
   $('me').hidden=my<0;
@@ -695,7 +695,7 @@ $('nm').addEventListener('input',()=>store.set('sv-name',myName()));
 $('btnStart').addEventListener('click',startGame);
 $('btnShare').addEventListener('click',async()=>{
   const url=location.origin+location.pathname+'#'+code,b=$('btnShare');
-  try{if(navigator.share){await navigator.share({title:'Sivveström',text:'Komm an meinen Sivveström-Tisch! Code: '+code,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{if(navigator.share){await navigator.share({title:'Siwweström',text:'Komm an meinen Siwweström-Tisch! Code: '+code,url});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(url);b.textContent='Link kopiert!'}catch(e){b.textContent=url}
   setTimeout(()=>b.textContent='Einladungslink teilen',2500);
 });

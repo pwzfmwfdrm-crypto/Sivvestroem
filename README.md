@@ -1,4 +1,4 @@
-# Sivveström online
+# Siwweström
 
 Das Kartenspiel aus Ulmen in der Eifel zum Online-Spielen mit Freunden. Einer eröffnet einen Tisch, die anderen treten mit dem 4-stelligen Code bei. Kein Konto nötig.
 
