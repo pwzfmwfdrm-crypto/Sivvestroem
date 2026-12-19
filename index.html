@@ -110,7 +110,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 <body>
 <div id="app">
 <header>
-  <h1>Siwweström<small id="sub">Kartenspiel aus Ulmen in der Eifel</small></h1>
+  <h1>Siwweström<small id="sub"></small></h1>
   <div style="display:flex;gap:6px"><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnLeave" hidden>Verlassen</button></div>
 </header>
 <div id="opps"></div>
@@ -578,7 +578,7 @@ function render(){
   if(!S){
     $('opps').innerHTML='';$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
     $('hand').innerHTML='';$('meinfo').textContent='';$('mylaid').innerHTML='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
-    $('stake').innerHTML='Es geht um <em>1</em>';$('me').className='';document.title='Siwweström';return;
+    $('stake').innerHTML='Es geht um <em>1</em>';$('me').className='';document.title='Siwweström';$('sub').textContent='';return;
   }
   const ps=S.players,my=mySeat(),view=my>=0?my:0,n=ps.length;
   const others=[];for(let k=1;k<=n;k++){const i=(view+k)%n;if(my<0||i!==my)others.push(i)}
