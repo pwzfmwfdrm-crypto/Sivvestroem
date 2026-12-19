@@ -108,6 +108,8 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #hand .card.play{cursor:pointer;transform:translateY(-6px);box-shadow:0 0 0 3px var(--acc),0 8px 16px rgba(0,0,0,.4);transition:transform .12s}
 #hand .card.play:hover{transform:translateY(-12px)}
 #hand .card.dim{filter:brightness(.7)}
+#odds{font-weight:700;font-size:14px;background:#6cc6ff;color:#062033;border-radius:99px;padding:3px 10px;white-space:nowrap}
+#odds[hidden]{display:none}
 #knock{background:var(--acc);color:#2a1d00;font-size:17px}
 #knock[hidden]{display:none}
 #decide{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:6;background:#fbf6ea;color:#1f1a14;border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:pop .2s}
@@ -117,7 +119,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #decide button.alt{background:#e4dccb;color:#1f1a14}#decide button.warn{background:#c8202f}
 </style>
 <section id="me">
-  <div id="mehead"><div id="meinfo"></div><button id="knock" hidden>Klopfen ✊</button></div>
+  <div id="mehead"><div id="meinfo"></div><span id="odds" hidden></span><button id="knock" hidden>Klopfen ✊</button></div>
   <div id="decide" hidden><b id="decT"></b><p id="decP"></p><div class="btns" id="decB"></div></div>
   <div id="hand"></div>
 </section>
@@ -150,6 +152,8 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <div class="btns lvl" id="oppBtns"></div>
   <p style="margin-top:16px">Trainer, der nach jeder Runde Tipps gibt:</p>
   <div class="btns lvl" id="coachBtns"><button data-c="1">An</button><button data-c="0">Aus</button></div>
+  <p style="margin-top:16px"><label for="code">Code (optional):</label></p>
+  <input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" style="font:inherit;font-size:16px;width:100%;min-height:44px;border-radius:12px;border:2px solid #cfc5b0;padding:8px 12px;background:#fff;color:#1f1a14">
   <p style="margin-top:16px">Vibration bei Klopfen, deinem Zug und Rundenende:</p>
   <div class="btns lvl" id="vibBtns"><button data-v="1">An</button><button data-v="0">Aus</button></div>
   <div class="btns" style="margin-top:16px"><button id="go">Los geht's</button><button id="btnStats" class="alt">Statistik</button></div>
@@ -250,8 +254,6 @@ function rollout(st,forced,stats){
   }
 }
 function world(me){
-  // Kö schaut heimlich in alle Karten
-  if(G.pro&&isKo(me)||G.peekNow)return {hands:P().map(p=>p.inRound?p.hand.slice():[]),inR:P().map(p=>!!p.inRound),trick:G.trick.map(t=>({p:t.p,c:t.c})),trickNo:G.trickNo,leader:G.leader};
   const known=[...P()[me].hand,...G.played];
   const pool=shuffle(FULL.filter(c=>!known.some(k=>same(k,c))));
   const hands=P().map((p,i)=>i===me?p.hand.slice():[]);
@@ -292,12 +294,12 @@ function style(i,c){
 }
 // Entscheidungen der Computer: beste Strategie, außer sie machen gerade einen Fehler
 function aiCall(i){
-  const p=P()[i];peekNow(i);if(p.lives<=1)return true;
+  const p=P()[i];if(p.lives<=1)return true;
   if(slip(i))return Math.random()<.5;
   const w=estimateWin(i);return (1-w)*G.stake<AI.callF*(RISK(i)?1.5:1)+jitter(.5);
 }
 function aiRaise(j,prev,canR){
-  const p=P()[j];peekNow(j);
+  const p=P()[j];
   if(slip(j)){const r=Math.random();return canR&&worthRaise(j)&&r<.15?'up':r<.6?'go':'fold'}
   const w=estimateWin(j);
   if(canR&&worthRaise(j)&&(w>(RISK(j)?AI.raiseT-.15:AI.raiseT)&&Math.random()<.65||w>.4&&Math.random()<.08*(RISK(j)?3:1)))return 'up';
@@ -313,7 +315,6 @@ function aiKnock(i,b){
   return b.p>Math.max(AI.knockT,1/k+AI.knockK)-(RISK(i)?.12:0)+jitter(.08)||Math.random()<bluff;
 }
 function bestCard(me){
-  peekNow(me);
   const h=P()[me].hand, L=legal(h,G.trick);
   if(L.length===1)return{idx:L[0],p:estimateWin(me,200)};
   if(!G.analyzing&&slip(me))return{idx:L[Math.random()*L.length|0],p:estimateWin(me,80),slip:true};
@@ -325,19 +326,14 @@ function bestCard(me){
 }
 // Schwierigkeit: 0 einfach, 1 mittel, 2 schwer
 let LEVEL=1;try{LEVEL=+(localStorage.getItem('sivv-level')??1)}catch(e){}
-// Kö spielt immer als Meister: Schwer, dreimal so gründlich, ohne Leichtsinn
+// Kö spielt immer als Meister: keine Fehler, dreimal so gründlich, aber fair
 const isKo=i=>P()[i]?.name==='Kö';
-// Alle Computer rechnen mit der besten Strategie. Die Stufe legt fest, wie oft sie stattdessen
-// einen Fehler machen (zufällige Karte, falsches Mitgehen/Aussteigen, Klopfen ohne Grund).
-// Werte per Simulation so eingestellt, dass Einfach ≈ 20 %, Mittel ≈ 40 %, Schwer ≈ 70 % der Spielstärke
-// des perfekten Spielers erreichen (Kö: sieht alle Karten, macht keine Fehler = 100 %).
-// Maß: Siegquote gegen drei Gegner mit bester ehrlicher Strategie, 0 % = Zufallsspieler, 100 % = Kö.
-// Messung (je 2.000 Spiele): Zufall 4 %, Einfach 18 %, Mittel 36–44 %, Schwer 70 %, Kö 55 % Siegquote.
-const SKILL=[.64,.98,1];
-// Auf Schwer schauen die Computer bei manchen Entscheidungen heimlich in die Karten (Kö immer)
-const PEEK=[0,0,.53];
-const peekOf=i=>P()[i].pk??PEEK[G?.level??LEVEL];
-const peekNow=i=>{G.peekNow=!G.analyzing&&Math.random()<peekOf(i)};
+// Alle Computer rechnen mit der besten fairen Strategie (niemand sieht fremde Karten).
+// Die Stufe legt fest, wie oft sie stattdessen einen Fehler machen (zufällige Karte,
+// falsches Mitgehen/Aussteigen, Klopfen ohne Grund). Kö macht nie Fehler und rechnet dreimal so gründlich = 100 %.
+// Maß: Siegquote gegen drei Gegner mit bester Strategie, 0 % = Zufallsspieler, 100 % = Kö.
+// Per Simulation (über 20.000 Spiele) eingestellt auf Einfach ≈ 40 %, Mittel ≈ 60 %, Schwer ≈ 90 %.
+const SKILL=[.58,.71,.91];
 // Parameter der besten Strategie, per Simulation gefunden
 const AI={callF:.9,knockT:.66,knockK:.32,raiseT:.6,bluff:0};
 const skillOf=i=>isKo(i)?1:SKILL[G?.level??LEVEL];
@@ -359,7 +355,7 @@ const worthRaise=i=>P().some((p,j)=>j!==i&&p.inRound&&p.lives>G.stake);
 /* ---------- trainer ---------- */
 // Bewertet deine Entscheidungen mit derselben Rechnung wie die Gegner auf Schwer,
 // aber nur mit dem, was du zu dem Zeitpunkt wissen konntest.
-function analyze(fn){G.coachN++;G.pro=false;G.peekNow=false;G.analyzing=true;try{return fn()}finally{G.analyzing=false}}
+function analyze(fn){G.coachN++;G.pro=false;G.analyzing=true;try{return fn()}finally{G.analyzing=false}}
 const pct=x=>Math.round(x*100)+'%';
 const SN=['Kreuz','Pik','Herz','Karo'];
 // Ist die Karte die höchste, die in ihrer Farbe noch im Spiel sein kann?
@@ -546,7 +542,7 @@ async function round(id){
     G.trickWin=w;G.trickWins[t]=w;G.turn=-1;
     log(t<3?`${ps[w].name} ${w===0?'holst':'holt'} Stich ${t+1}${w===0?' und spielst':' und spielt'} aus.`:`${ps[w].name} ${w===0?'holst':'holt'} den letzten Stich!`);
     await sleep(t<3?1300:1500);guard(id);
-    await collect();guard(id);
+    await collect();guard(id);odds();
     leader=w;
     if(t===3){G.roundOver=true;G.roundWinner=w}
   }
@@ -579,6 +575,7 @@ async function playOrFold(id,queue,why){
     const p=P()[i];if(!p.inRound||countIn()<=1)continue;
     G.turn=i;render();
     let play;
+    if(p.human)odds();
     if(p.human)play=await ask('Mitspielen?',`${esc(why)} Spielst du um ${G.stake} mit oder gehst du für 1 raus?`,[['Mitspielen','y'],['Raus (−1)','n','alt']],true)==='y';
     if(p.human){stat(play?'calls':'folds');if(COACH)coachCall(play?'go':'fold',G.stake,1)}
     else{await sleep(750);G.pro=isKo(i);play=aiCall(i)}
@@ -601,7 +598,7 @@ async function raise(id,i){
     const canR=G.stake+1<=p.lives;let d;
     if(p.human){
       const o=[['Mitgehen','go']];if(canR)o.push([`Erhöhen auf ${G.stake+1}`,'up','warn']);o.push([`Raus (−${prev})`,'fold','alt']);
-      d=await ask('Geklopft!',`${esc(ps[G.lastRaiser].name)} hat geklopft, es geht um ${G.stake}. Steigst du aus, verlierst du ${prev}.`,o,true);
+      odds();d=await ask('Geklopft!',`${esc(ps[G.lastRaiser].name)} hat geklopft, es geht um ${G.stake}. Steigst du aus, verlierst du ${prev}.`,o,true);
       if(COACH)coachCall(d,G.stake,prev);
     }else{
       await sleep(800);G.pro=isKo(j);d=aiRaise(j,prev,canR);
@@ -704,8 +701,19 @@ function ask(t,html,opts,inline){
 function closeAsk(){$('ask').hidden=true;$('decide').hidden=true;askRes=null}
 for(const id of ['askB','decB'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!askRes)return;const r=askRes;closeAsk();r(b.dataset.v)});
 
+// Trainingshilfe: mit Trainer an und Code "rosebud" siehst du ständig deine Gewinnchance
+let CODE='';try{CODE=localStorage.getItem('sivv-code')||''}catch(e){}
+const showOdds=()=>COACH&&CODE.trim().toLowerCase()==='rosebud';
+function odds(){
+  if(!G||!showOdds())return;
+  const me=P()[0];
+  if(!me.inRound||!me.hand.length||G.hideHuman||G.roundOver){G.odds=null;render();return}
+  const pro=G.pro,an=G.analyzing;G.pro=false;G.analyzing=true;
+  try{G.odds=estimateWin(0,800)}finally{G.pro=pro;G.analyzing=an}
+  render();
+}
 function humanMove(canKnock){
-  buzz(25);
+  buzz(25);odds();
   return new Promise(r=>{G.human={r,canKnock,legal:legal(P()[0].hand,G.trick)};render()});
 }
 function resolveHuman(v){if(!G||!G.human)return;const r=G.human.r;G.human=null;render();r(v)}
@@ -781,6 +789,7 @@ function render(){
   $('log').innerHTML=G.log.map(l=>`<div>${esc(l)}</div>`).join('');
   const me=ps[0];
   $('me').className=G.turn===0?'turn':'';
+  const od=$('odds'),so=showOdds()&&G.odds!=null&&me.inRound;od.hidden=!so;if(so)od.textContent=`Chance ${Math.round(G.odds*100)}\u00a0%`;od.title="Deine aktuelle Gewinnchance";
   $('meinfo').innerHTML=`<div class="nm" style="font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Du ${chips(0)}</div>${livesHTML(me.lives)}${laidHTML(0)}`;
   const H=G.human;
   const hh=me.hand.map((c,i)=>{
@@ -822,6 +831,8 @@ $('go').addEventListener('click',()=>{$('start').hidden=true;newGame(OPP)});
 $('btnNew').addEventListener('click',()=>{gameId++;if(G)G.id=-1;closeAsk();$('start').hidden=false});
 function drawCoach(){for(const x of $('coachBtns').children){const on=(x.dataset.c==='1')===COACH;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}const b=$('btnCoach');b.classList.toggle('on',COACH);b.setAttribute('aria-pressed',COACH);b.textContent='Trainer'}
 drawCoach();
+$('code').value=CODE;
+$('code').addEventListener('input',()=>{CODE=$('code').value;try{localStorage.setItem('sivv-code',CODE)}catch(e){}});
 $('btnCoach').addEventListener('click',()=>{COACH=!COACH;try{localStorage.setItem('sivv-coach',COACH?'1':'0')}catch(e){}drawCoach();
   if(G&&G.log)log(COACH?'Trainer ist an – Tipps gibt es am Ende der Runde.':'Trainer ist aus.')});
 $('coachBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;COACH=b.dataset.c==='1';try{localStorage.setItem('sivv-coach',COACH?'1':'0')}catch(e){}drawCoach()});
