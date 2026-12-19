@@ -494,7 +494,7 @@ async function startGame(){
   $('btnStart').disabled=false;
 }
 async function rematch(){
-  if(!isHost()||!T.game)return;
+  if(!isHost()||!T.game||seatDocs.length<2)return;
   // alle, die gerade am Tisch sitzen, auch wer während der Partie dazugekommen ist
   const list=seatDocs.length>=2?seatDocs.slice(0,8).map(s=>({uid:s.uid,name:String(s.name||'?').slice(0,16)})):T.game.players;
   const game=newGameState(list,T.game.seq+1);game.at=Date.now();
@@ -722,11 +722,11 @@ function renderSheet(S,my){
   }
   // 2. spielende
   if(S.phase==='over'){
-    const key='over'+S.seq;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
+    const key='over'+S.seq+':'+seatDocs.length+':'+isHost();if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
     const w=S.players[S.winner];
     $('askT').textContent=S.winner===my?'Gewonnen!':'Spiel vorbei';
-    $('askP').innerHTML=`<p>${S.winner===my?'Du bist als Einziger übrig geblieben. Glückwunsch!':(w?esc(w.name+' ist als Letzter übrig und gewinnt.'):'Alle anderen haben den Tisch verlassen.')}</p>${isHost()?(seatDocs.some(s=>!S.players.some(p=>p.uid===s.uid))?'<p class="note">Bei der neuen Partie spielen alle mit, die jetzt am Tisch sitzen, auch die Neuen.</p>':''):`<p class="note">Der Gastgeber kann eine neue Partie starten.${my<0?' Dann bist du dabei.':''}</p>`}`;
-    $('askB').innerHTML=(isHost()?'<button data-v="rematch">Neue Partie</button>':'')+'<button data-v="leave" class="alt">Tisch verlassen</button>';
+    $('askP').innerHTML=`<p>${S.winner===my?'Du bist als Einziger übrig geblieben. Glückwunsch!':(w?esc(w.name+' ist als Letzter übrig und gewinnt.'):'Alle anderen haben den Tisch verlassen.')}</p>${isHost()&&seatDocs.length<2?'<p class="note">Außer dir ist niemand mehr am Tisch, eine neue Partie geht nicht.</p>':isHost()?(seatDocs.some(s=>!S.players.some(p=>p.uid===s.uid))?'<p class="note">Bei der neuen Partie spielen alle mit, die jetzt am Tisch sitzen, auch die Neuen.</p>':''):`<p class="note">Der Gastgeber kann eine neue Partie starten.${my<0?' Dann bist du dabei.':''}</p>`}`;
+    $('askB').innerHTML=(isHost()&&seatDocs.length>=2?'<button data-v="rematch">Neue Partie</button>':'')+'<button data-v="leave" class="alt">Tisch verlassen</button>';
     $('ask').hidden=false;return;
   }
   // 3. hinweis für alle, die mitten in der partie dazukommen
