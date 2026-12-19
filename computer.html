@@ -29,7 +29,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 header h1{font-size:clamp(17px,5vw,26px);letter-spacing:.3px;white-space:nowrap}
 header>div{flex:none}
 header .ghost{font-size:14px;padding:6px 10px;min-height:38px}
-@media(max-width:380px){header .ghost{font-size:13px;padding:6px 8px}}
+@media(max-width:440px){header .ghost{font-size:12px;padding:5px 7px;min-height:36px}header>div{gap:4px!important}header h1{font-size:18px}}
+@media(max-width:360px){header .ghost{font-size:11px;padding:4px 5px}header h1{font-size:16px}}
 header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var(--mute);letter-spacing:0}
 .ghost.on{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
 .ghost{background:transparent;color:var(--ink);border:1.5px solid rgba(255,255,255,.35);padding:8px 12px;min-height:40px}
@@ -57,7 +58,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 <div id="app">
 <header>
   <h1>Siwweström</h1>
-  <div style="display:flex;gap:6px"><button class="ghost" id="btnCoach" aria-pressed="false">Trainer</button><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnNew">Neu</button></div>
+  <div style="display:flex;gap:6px"><button class="ghost" id="btnCoach" aria-pressed="false">Trainer</button><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnNew">Neu</button><button class="ghost" id="btnOut" onclick="location.href='./'">Verlassen</button></div>
 </header>
 <div id="opps"></div>
 
