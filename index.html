@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sivveström online</title>
+<meta name="description" content="Das Eifeler Kartenspiel Sivveström online mit Freunden: einen Tisch eröffnen, Freunde treten mit einem kurzen Code bei, und jeder spielt auf dem eigenen Handy mit den eigenen Karten. Skatblatt, vier Karten pro Spieler, sieben Leben, nur der letzte Stich zählt, mit Klopfen, Bimmeln und blind Klopfen. Grüner Spieltisch mit gezeichneten Karten. Auch bekannt als Siebenström oder Stichspiel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--felt:#0e4436;--felt2:#0a3429;--wood:#4a2c1a;--ink:#f6f1e4;--mute:#bcd3c8;--card:#fffdf6;--cardink:#1d1d1f;--red:#c8202f;--acc:#f2b632;--danger:#ff7a6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 40%,var(--felt) 0%,var(--felt2) 75%);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,.card:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2{font-family:Bitter,Georgia,serif;margin:0;line-height:1.05}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#app{max-width:760px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:10px 12px 14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px 8px}
+header h1{font-size:26px;letter-spacing:.5px}
+header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var(--mute);letter-spacing:0}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid rgba(255,255,255,.35);padding:8px 12px;min-height:40px}
+#opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.seat{background:rgba(0,0,0,.22);border:2px solid transparent;border-radius:14px;padding:8px 10px;transition:border-color .2s,opacity .2s}
+.seat.turn{border-color:var(--acc);box-shadow:0 0 0 4px rgba(242,182,50,.18)}
+.seat.out{opacity:.45}
+.nm{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;background:rgba(255,255,255,.14)}
+.chip.g{background:var(--acc);color:#2a1d00}.chip.b{background:var(--danger);color:#2a0500}.chip.r{background:rgba(255,255,255,.08);color:var(--mute)}
+.lives{display:flex;gap:3px;margin:5px 0 4px}
+.lives i{width:11px;height:11px;border-radius:50%;background:var(--danger);display:block}
+.lives i.x{background:transparent;border:1.5px solid rgba(255,255,255,.3)}
+.backs{display:flex;gap:3px}
+.backs b{width:14px;height:20px;border-radius:3px;background:repeating-linear-gradient(45deg,#8e1b26 0 3px,#b52a36 3px 6px);border:1.5px solid #fff3}
+
+#center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 0;min-height:220px}
+#stake{font-family:Bitter,serif;font-weight:800;font-size:20px;background:var(--wood);border-radius:99px;padding:6px 18px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
+#stake em{font-style:normal;color:var(--acc)}
+#trickinfo{color:var(--mute);font-size:14px;text-align:center}
+#trick{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:118px}
+.slot{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
+.slot.win .card{box-shadow:0 0 0 4px var(--acc),0 6px 14px rgba(0,0,0,.35)}
+.slot.dead .card{filter:grayscale(.8) opacity(.55)}
+.card{width:68px;height:98px;border-radius:9px;background:var(--card);color:var(--cardink);position:relative;box-shadow:0 4px 10px rgba(0,0,0,.35);flex:none;user-select:none}
+.card.new{animation:pop .22s ease-out}
+.card.red{color:var(--red)}
+.card .tl{position:absolute;top:5px;left:7px;font:800 17px/1 Bitter,serif;text-align:center}
+.card .tl span{display:block;font-size:15px}
+.card .mid{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;padding-top:10px}
+.card.back{background:repeating-linear-gradient(45deg,#8e1b26 0 6px,#b52a36 6px 12px);border:3px solid #fffdf6}
+@keyframes pop{from{transform:translateY(8px) scale(.94);opacity:0}}
+#log{min-height:44px;text-align:center;font-size:15px;color:var(--ink);max-width:560px}
+#log div:not(:last-child){color:var(--mute);font-size:13px}
+#wait{color:var(--acc);font-weight:700;text-align:center}
+#auto{background:rgba(255,255,255,.12);color:var(--ink);font-size:14px;min-height:40px}
+
+#me{background:rgba(0,0,0,.25);border-radius:18px;padding:10px 12px 12px;border:2px solid transparent}
+#me.turn{border-color:var(--acc)}
+#mehead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#hand{display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;min-height:110px}
+#hand .card{width:76px;height:110px}
+#hand .card.play{cursor:pointer;transform:translateY(-6px);box-shadow:0 0 0 3px var(--acc),0 8px 16px rgba(0,0,0,.4);transition:transform .12s}
+#hand .card.play:hover{transform:translateY(-12px)}
+#hand .card.dim{filter:brightness(.7)}
+#knock{background:var(--acc);color:#2a1d00;font-size:17px}
+
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:9}
+.panel{background:#fbf6ea;color:#1f1a14;border-radius:20px;padding:20px;max-width:520px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4);animation:pop .2s}
+.panel h2{font-size:28px;margin-bottom:8px;color:#0e4436}
+.panel h3{margin:16px 0 6px;font-size:17px;color:#0e4436}
+.panel p{margin:6px 0 14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{flex:1 1 140px;background:#0e4436;color:#fff}
+.btns button.alt{background:#e4dccb;color:#1f1a14}
+.btns button.warn{background:#c8202f}
+.panel ul{padding-left:20px;margin:6px 0 14px}.panel li{margin:4px 0}
+.rank{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 12px}.rank span{background:#0e4436;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700}
+.panel label{display:block;font-weight:700;margin:10px 0 4px}
+.panel input{font:inherit;font-size:16px;width:100%;min-height:46px;border-radius:12px;border:2px solid #cfc5b0;padding:8px 12px;background:#fff;color:#1f1a14}
+#cj{text-transform:uppercase;letter-spacing:4px;font-weight:700}
+.row{display:flex;gap:8px;align-items:stretch}.row input{flex:1}.row button{flex:none;background:#0e4436;color:#fff}
+.msg{color:#c8202f;font-weight:600;min-height:1.4em;margin:8px 0 0}
+.note{font-size:14px;color:#5a5244}
+.code{font:800 44px/1 Bitter,serif;letter-spacing:8px;color:#0e4436;text-align:center;background:#efe7d4;border-radius:14px;padding:14px 8px;margin:6px 0 12px}
+.plist{list-style:none;padding:0!important}.plist li{background:#efe7d4;border-radius:10px;padding:8px 12px;font-weight:600}
+.mini{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.mini .card{width:48px;height:70px;border-radius:7px}.mini .card .tl{font-size:13px}.mini .card .tl span{font-size:12px}.mini .card .mid{font-size:26px}
+.mini .slot{color:#5a5244;font-size:12px}
+.mini .slot.win .card{box-shadow:0 0 0 3px var(--acc)}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>Sivveström online<small id="sub">Kartenspiel aus Ulmen in der Eifel</small></h1>
+  <div style="display:flex;gap:6px"><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnLeave" hidden>Verlassen</button></div>
+</header>
+<div id="opps"></div>
+<section id="center">
+  <div id="stake">Es geht um <em>1</em> Leben</div>
+  <div id="trickinfo"></div>
+  <div id="trick"></div>
+  <div id="log"></div>
+  <div id="wait"></div>
+  <button id="auto" hidden></button>
+</section>
+<section id="me">
+  <div id="mehead"><div id="meinfo"></div><button id="knock" hidden>Klopfen</button></div>
+  <div id="hand"></div>
+</section>
+</div>
+
+<div class="sheet" id="ask" hidden><div class="panel"><h2 id="askT"></h2><div id="askP"></div><div class="btns" id="askB"></div></div></div>
+
+<div class="sheet" id="start"><div class="panel">
+  <h2>Sivveström online</h2>
+  <p>Spiel mit deinen Freunden, jeder auf seinem eigenen Handy.</p>
+  <label for="nm">Dein Name am Tisch</label>
+  <input id="nm" maxlength="16" autocomplete="nickname" placeholder="z. B. Mätti">
+  <h3>Neuen Tisch eröffnen</h3>
+  <div class="btns"><button id="btnCreate">Tisch eröffnen</button></div>
+  <h3>Einem Tisch beitreten</h3>
+  <div class="row"><input id="cj" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Tisch-Code"><button id="btnJoin">Beitreten</button></div>
+  <p class="msg" id="startMsg"></p>
+  <p class="note" id="startNote">Verbinde…</p>
+</div></div>
+
+<div class="sheet" id="lobby" hidden><div class="panel">
+  <h2>Tisch</h2>
+  <p>Gib deinen Freunden diesen Code. Sie öffnen dieselbe Seite und tippen ihn unter „Beitreten“ ein.</p>
+  <div class="code" id="lobbyCode"></div>
+  <div class="btns" style="margin-bottom:12px"><button class="alt" id="btnShare">Einladungslink teilen</button></div>
+  <b>Am Tisch:</b>
+  <ul class="plist" id="lobbyList"></ul>
+  <p class="note" id="lobbyNote"></p>
+  <div class="btns"><button id="btnStart" hidden>Spiel starten</button><button class="alt" id="btnLobbyLeave">Verlassen</button></div>
+  <p class="msg" id="lobbyMsg"></p>
+</div></div>
+
+<div class="sheet" id="rules" hidden><div class="panel">
+  <h2>So geht Sivveström</h2>
+  <ul>
+    <li>Ab 3 Spielern, Skatblatt mit 32 Karten. Jeder hat 7 Leben und bekommt 4 Karten.</li>
+    <li>Der Spieler neben dem Geber spielt aus. Farbe muss bedient werden.</li>
+    <li>Rangfolge pro Farbe, von niedrig nach hoch:</li>
+  </ul>
+  <div class="rank"><span>B</span><span>D</span><span>K</span><span>A</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+  <ul>
+    <li>Die höchste Karte der ausgespielten Farbe gewinnt den Stich, der Gewinner spielt neu aus.</li>
+    <li><b>Nur der vierte Stich zählt.</b> Wer ihn holt, gewinnt die Runde, alle anderen im Spiel verlieren den Einsatz.</li>
+    <li><b>Klopfen:</b> Wer dran ist, erhöht den Einsatz um 1. Reihum geht jeder mit, erhöht weiter oder steigt aus. Wer aussteigt, verliert den Einsatz von vor der Erhöhung.</li>
+    <li><b>Bimmeln:</b> Hat jemand nur noch 1 Leben, geht es automatisch um 2. Alle anderen spielen mit oder gehen für 1 raus.</li>
+    <li><b>Blind klopfen:</b> Wer nur noch 2 Leben hat, darf vor dem Ansehen der Karten auf 3 klopfen. Die anderen spielen um 3 mit oder gehen für 1 raus.</li>
+    <li>Wer keine Leben mehr hat, scheidet aus. Der Letzte mit Leben gewinnt.</li>
+  </ul>
+  <h3>Online spielen</h3>
+  <ul>
+    <li>Einer eröffnet den Tisch und startet das Spiel, sobald alle da sind (2 bis 8 Spieler).</li>
+    <li>Jeder sieht nur seine eigenen Karten. Züge erscheinen bei allen nach etwa einer Sekunde.</li>
+    <li>Ist jemand weg, kann der Gastgeber nach 40 Sekunden für ihn ziehen lassen.</li>
+    <li>Kein Konto nötig: einfach den Link öffnen, Namen eintragen, los.</li>
+  </ul>
+  <div class="btns"><button id="rulesOk">Verstanden</button></div>
+</div></div>
+
+<script src="config.js"></script>
+<script type="module">
+{
+const SUITS=['♣','♠','♥','♦'], RANKS=['B','D','K','A','7','8','9','10'];
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cs=c=>SUITS[c.s]+RANKS[c.r];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const FULL=[];for(let s=0;s<4;s++)for(let r=0;r<8;r++)FULL.push({s,r});
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+
+/* ================= regeln (reine funktionen auf dem spielstand S) ================= */
+const N=S=>S.players.length;
+const nm=(S,i)=>S.players[i].name;
+function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
+const countIn=S=>S.inR.filter(Boolean).length;
+function log(S,t){S.log.push(t);if(S.log.length>4)S.log.shift()}
+function legal(hand,trick){
+  if(!trick.length)return hand.map((_,i)=>i);
+  const s=trick[0].c.s, f=hand.map((c,i)=>c.s===s?i:-1).filter(i=>i>=0);
+  return f.length?f:hand.map((_,i)=>i);
+}
+function winnerOf(trick,inR){
+  const live=trick.filter(t=>inR[t.p]);
+  if(!live.length)return -1;
+  const s=live.some(t=>t.c.s===trick[0].c.s)?trick[0].c.s:live[0].c.s;
+  let best=null;for(const t of live)if(t.c.s===s&&(!best||t.c.r>best.c.r))best=t;
+  return best.p;
+}
+function startRound(S){
+  const ps=S.players;
+  if(ps.filter(p=>p.lives>0).length<=1){S.phase='over';S.turn=-1;S.winner=ps.findIndex(p=>p.lives>0);return}
+  const deck=shuffle(FULL.map(c=>({...c})));
+  S.inR=ps.map(p=>p.lives>0);S.status=ps.map(p=>p.lives>0?'':'weg');S.hands=ps.map(()=>[]);
+  const order=seats(S,(S.dealer+1)%N(S),i=>ps[i].lives>0);
+  for(let k=0;k<4;k++)for(const i of order)S.hands[i].push(deck.pop());
+  order.forEach(i=>S.hands[i].sort((a,b)=>a.s-b.s||a.r-b.r));
+  Object.assign(S,{stake:1,prev:1,trick:[],trickNo:0,leader:order[0],lastRaiser:-1,knocker:-1,blindSeat:-1,lastTrick:null,queue:[],why:'',costFold:1});
+  S.round=(S.round||0)+1;
+  S.log=[];log(S,`Runde ${S.round}: ${nm(S,S.dealer)} gibt.`);
+  const bl=order.filter(i=>ps[i].lives===2);
+  if(bl.length){S.phase='blind';S.queue=bl;S.turn=bl[0]}else afterBlind(S);
+}
+function afterBlind(S){
+  const ps=S.players,order=seats(S,(S.dealer+1)%N(S),i=>ps[i].lives>0),bimm=order.filter(i=>ps[i].lives===1);
+  if(bimm.length){
+    S.stake=2;bimm.forEach(i=>S.status[i]='bimmelt');
+    const names=bimm.map(i=>nm(S,i)).join(' und ');
+    S.why=`${names} ${bimm.length>1?'bimmeln':'bimmelt'}, es geht um 2 Leben.`;log(S,S.why);
+    S.phase='decide';S.costFold=1;S.queue=order.filter(i=>ps[i].lives!==1);advanceDecide(S);
+  }else startPlay(S);
+}
+function advanceDecide(S){
+  while(S.queue.length&&(!S.inR[S.queue[0]]||countIn(S)<=1))S.queue.shift();
+  if(S.queue.length){S.phase='decide';S.turn=S.queue[0];return}
+  startPlay(S);
+}
+function startPlay(S){
+  S.blindSeat=-1;S.phase='play';S.trickNo=0;S.trick=[];S.queue=[];
+  S.leader=seats(S,(S.dealer+1)%N(S),i=>S.inR[i])[0]??0;
+  continuePlay(S);
+}
+function nextToPlay(S){const o=seats(S,S.leader,i=>S.inR[i]&&!S.trick.some(t=>t.p===i));return o.length?o[0]:-1}
+function continuePlay(S){
+  if(countIn(S)<=1)return endRound(S,S.inR.indexOf(true));
+  const n=nextToPlay(S);
+  if(n>=0){S.phase='play';S.turn=n;return}
+  resolveTrick(S);
+}
+function resolveTrick(S){
+  const w=winnerOf(S.trick,S.inR);
+  S.lastTrick={cards:S.trick,w,no:S.trickNo};
+  if(S.trickNo<3){log(S,`${nm(S,w)} holt Stich ${S.trickNo+1} und spielt aus.`);S.trickNo++;S.leader=w;S.trick=[];continuePlay(S)}
+  else endRound(S,w);
+}
+function endRound(S,w){
+  const ps=S.players,losers=[];
+  ps.forEach((p,i)=>{if(S.inR[i]&&i!==w){p.lives=Math.max(0,p.lives-S.stake);losers.push(i)}});
+  const out=ps.map((_,i)=>i).filter(i=>ps[i].lives===0&&S.status[i]!=='weg');
+  const lastAll=S.lastTrick&&S.lastTrick.no===3&&S.trickNo===3;
+  S.summary={n:S.round,w,stake:S.stake,
+    lines:losers.map(i=>`${nm(S,i)}: −${S.stake} (noch ${ps[i].lives})`),
+    out:out.map(i=>nm(S,i)),trick:lastAll?S.lastTrick.cards:null,
+    folded:ps.map((p,i)=>S.status[i]==='raus'?p.name:null).filter(Boolean)};
+  S.trick=[];S.turn=-1;
+  S.dealer=seats(S,(S.dealer+1)%N(S),i=>ps[i].lives>0)[0]??S.dealer;
+  startRound(S);
+}
+function fold(S,i,cost){const p=S.players[i];p.lives=Math.max(0,p.lives-cost);S.inR[i]=false;S.status[i]='raus';log(S,`${p.name} steigt aus (−${cost}).`)}
+function canKnock(S,i){return S.phase==='play'&&S.turn===i&&S.lastRaiser!==i&&countIn(S)>1&&S.stake<7}
+
+const A={
+  blind(S,i,yes){
+    if(S.phase!=='blind'||S.turn!==i)return false;
+    if(yes){
+      S.blindSeat=i;S.stake=3;S.prev=1;S.lastRaiser=i;S.status[i]='blind';
+      S.why=`${nm(S,i)} hat blind auf 3 geklopft.`;log(S,`${nm(S,i)} klopft blind auf 3!`);
+      S.costFold=1;S.queue=seats(S,(i+1)%N(S),j=>S.inR[j]&&j!==i&&S.players[j].lives!==1);advanceDecide(S);
+    }else{S.queue.shift();if(S.queue.length)S.turn=S.queue[0];else afterBlind(S)}
+    return true;
+  },
+  decide(S,i,yes){
+    if(S.phase!=='decide'||S.turn!==i)return false;
+    if(yes)log(S,`${nm(S,i)} spielt mit.`);else fold(S,i,S.costFold);
+    S.queue.shift();advanceDecide(S);return true;
+  },
+  knock(S,i){
+    if(!canKnock(S,i))return false;
+    S.prev=S.stake;S.stake++;S.lastRaiser=i;S.knocker=i;log(S,`${nm(S,i)} klopft, jetzt um ${S.stake}!`);
+    S.phase='raise';S.queue=seats(S,(i+1)%N(S),j=>S.inR[j]&&j!==i);advanceRaise(S);return true;
+  },
+  raise(S,j,d){
+    if(S.phase!=='raise'||S.turn!==j)return false;
+    if(d==='up'&&S.stake<7){
+      S.prev=S.stake;S.stake++;S.lastRaiser=j;log(S,`${nm(S,j)} geht mit und erhöht auf ${S.stake}!`);
+      S.queue=seats(S,(j+1)%N(S),k=>S.inR[k]&&k!==j);advanceRaise(S);return true;
+    }
+    if(d==='fold')fold(S,j,S.prev);else log(S,`${nm(S,j)} geht mit.`);
+    S.queue.shift();advanceRaise(S);return true;
+  },
+  card(S,i,idx){
+    if(S.phase!=='play'||S.turn!==i||!legal(S.hands[i],S.trick).includes(idx))return false;
+    const c=S.hands[i].splice(idx,1)[0];S.trick.push({p:i,c});continuePlay(S);return true;
+  },
+  auto(S,i){
+    if(S.turn!==i)return false;
+    if(S.phase==='blind')return A.blind(S,i,false);
+    if(S.phase==='decide')return A.decide(S,i,true);
+    if(S.phase==='raise')return A.raise(S,i,'go');
+    if(S.phase==='play'){const h=S.hands[i],L=legal(h,S.trick);let lo=L[0];for(const k of L)if(h[k].r<h[lo].r)lo=k;return A.card(S,i,lo)}
+    return false;
+  }
+};
+function advanceRaise(S){
+  while(S.queue.length&&(!S.inR[S.queue[0]]||countIn(S)<=1))S.queue.shift();
+  if(S.queue.length){S.phase='raise';S.turn=S.queue[0];return}
+  S.phase='play';
+  if(countIn(S)>1&&S.inR[S.knocker]&&!S.trick.some(t=>t.p===S.knocker)){S.turn=S.knocker;return}
+  continuePlay(S);
+}
+function newGameState(players,seq){
+  const S={players:players.map(p=>({uid:p.uid,name:p.name,lives:7})),dealer:Math.random()*players.length|0,round:0,log:[],seq:seq||1,summary:null};
+  startRound(S);return S;
+}
+
+/* ================= verbindung (Firebase Realtime Database) ================= */
+let DB=null,me=null,code=null,T=null,seatDocs=[],unsubT=null,busy=false,seenSummary=0,loadTimer=null;
+const mySeat=()=>T&&T.game?T.game.players.findIndex(p=>p.uid===me):-1;
+const isHost=()=>T&&T.host===me;
+const tp=()=>'tables/'+code;
+
+function setStartMsg(t){$('startMsg').textContent=t||''}
+function writeErr(e){
+  if(e&&/permission/i.test(String(e.code||e.message)))return 'Die Datenbank lässt das Speichern nicht zu. Bitte die Regeln in Firebase prüfen.';
+  return 'Verbindung hakt gerade. Bitte nochmal versuchen.';
+}
+function myName(){return ($('nm').value||'').trim().slice(0,16)}
+
+async function connect(){
+  if(window.__fakeDb)return window.__fakeDb;
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.databaseURL)return null;
+  const [{initializeApp},{getDatabase,ref,get,set,remove,onValue,runTransaction}]=await Promise.all([import('./firebase-app.js'),import('./firebase-database.js')]);
+  const d=getDatabase(initializeApp(cfg));
+  return {
+    get:async p=>(await get(ref(d,p))).val(),
+    set:(p,v)=>set(ref(d,p),v),
+    remove:p=>remove(ref(d,p)),
+    on:(p,cb,err)=>onValue(ref(d,p),s=>cb(s.val()),err),
+    tx:async(p,fn)=>(await runTransaction(ref(d,p),fn)).committed
+  };
+}
+function playerId(){
+  let id=store.get('sv-online-id');
+  if(!id){id='p'+Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>b.toString(36).padStart(2,'0')).join('').slice(0,16);store.set('sv-online-id',id)}
+  return id;
+}
+
+async function init(){
+  me=playerId();
+  try{DB=await connect()}catch(e){console.error(e);DB=null}
+  if(!DB){$('startNote').textContent='Die Online-Verbindung ist noch nicht eingerichtet oder gerade nicht erreichbar.';$('btnCreate').disabled=$('btnJoin').disabled=true;return}
+  $('startNote').textContent='Nur der Gastgeber eröffnet einen Tisch, alle anderen treten mit dem Code bei. Kein Konto nötig.';
+  const saved=store.get('sv-online-table');
+  if(saved)openTable(saved);
+}
+
+function closeTable(){
+  if(unsubT)unsubT();unsubT=null;
+  clearTimeout(loadTimer);
+  code=null;T=null;seatDocs=[];store.set('sv-online-table',null);
+  history.replaceState(null,'',location.pathname+location.search);
+  $('lobby').hidden=true;$('ask').hidden=true;$('start').hidden=false;$('btnLeave').hidden=true;
+  render();
+}
+
+function openTable(c){
+  code=c;store.set('sv-online-table',c);
+  history.replaceState(null,'','#'+c);
+  seenSummary=+store.get('sv-seen-'+c)||0;
+  $('start').hidden=true;$('btnLeave').hidden=false;
+  $('wait').textContent='Lade Tisch…';
+  clearTimeout(loadTimer);
+  loadTimer=setTimeout(()=>{$('wait').textContent='Der Tisch ist gerade nicht erreichbar. Er lädt, sobald die Verbindung steht.'},10000);
+  unsubT=DB.on(tp(),d=>{
+    clearTimeout(loadTimer);
+    if(!d){closeTable();setStartMsg('Diesen Tisch gibt es nicht mehr.');return}
+    let game=null;try{game=d.game?JSON.parse(d.game):null}catch(e){}
+    seatDocs=Object.entries(d.seats||{}).map(([uid,s])=>({uid,...s})).sort((a,b)=>(a.at||0)-(b.at||0));
+    T={host:d.host,started:!!d.started,game};
+    $('wait').textContent='';render();
+  },e=>{clearTimeout(loadTimer);$('wait').textContent='Verbindung zum Tisch verloren. Lade die Seite neu.'});
+}
+
+async function createTable(){
+  const name=myName();if(!name){setStartMsg('Bitte zuerst deinen Namen eintragen.');return}
+  store.set('sv-name',name);setStartMsg('');$('btnCreate').disabled=true;
+  try{
+    let c;
+    for(let k=0;k<8;k++){c=Array.from({length:4},()=>ALPH[Math.random()*ALPH.length|0]).join('');if(await DB.get('tables/'+c)===null)break}
+    await DB.set('tables/'+c,{host:me,created:Date.now(),started:false,seats:{[me]:{name,at:Date.now()}}});
+    openTable(c);
+  }catch(e){setStartMsg(writeErr(e))}
+  $('btnCreate').disabled=false;
+}
+async function joinTable(){
+  const name=myName();if(!name){setStartMsg('Bitte zuerst deinen Namen eintragen.');return}
+  const c=($('cj').value||'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){setStartMsg('Der Code hat 4 Zeichen.');return}
+  store.set('sv-name',name);setStartMsg('');$('btnJoin').disabled=true;
+  try{
+    const d=await DB.get('tables/'+c);
+    if(!d){setStartMsg('Diesen Tisch gibt es nicht. Code richtig?');$('btnJoin').disabled=false;return}
+    if(!d.started)await DB.set('tables/'+c+'/seats/'+me,{name,at:Date.now()});
+    openTable(c);
+  }catch(e){setStartMsg(writeErr(e))}
+  $('btnJoin').disabled=false;
+}
+async function leaveTable(){
+  if(code&&T&&!T.started){try{await DB.remove(tp()+'/seats/'+me)}catch(e){}}
+  closeTable();
+}
+async function startGame(){
+  if(!isHost()||seatDocs.length<2)return;
+  $('btnStart').disabled=true;$('lobbyMsg').textContent='';
+  try{
+    const game=newGameState(seatDocs.slice(0,8).map(s=>({uid:s.uid,name:String(s.name||'?').slice(0,16)})),1);
+    game.at=Date.now();
+    await DB.set(tp()+'/game',JSON.stringify(game));
+    await DB.set(tp()+'/started',true);
+  }catch(e){$('lobbyMsg').textContent=writeErr(e)}
+  $('btnStart').disabled=false;
+}
+async function rematch(){
+  if(!isHost()||!T.game)return;
+  const game=newGameState(T.game.players,T.game.seq+1);game.at=Date.now();
+  try{await DB.set(tp()+'/game',JSON.stringify(game))}catch(e){$('wait').textContent=writeErr(e)}
+}
+async function act(name,seat,...args){
+  if(busy||!T||!T.game)return;
+  busy=true;render();
+  try{
+    const ok=await DB.tx(tp()+'/game',cur=>{
+      if(cur===null||cur===undefined)return cur;
+      let S;try{S=JSON.parse(cur)}catch(e){return}
+      if(!A[name](S,seat,...args))return;
+      S.seq=(S.seq||0)+1;S.at=Date.now();
+      return JSON.stringify(S);
+    });
+    if(!ok)$('wait').textContent='Der Zug ging nicht durch, das Spiel war schon weiter.';
+  }catch(e){$('wait').textContent=writeErr(e)}
+  busy=false;render();
+}
+
+/* ================= darstellung ================= */
+const cardHTML=(c,cls='',attr='')=>`<div class="card ${c.s>=2?'red':''} ${cls}" ${attr}><div class="tl">${RANKS[c.r]}<span>${SUITS[c.s]}</span></div><div class="mid">${SUITS[c.s]}</div></div>`;
+const livesHTML=n=>`<div class="lives" aria-label="${n} Leben">${Array.from({length:7},(_,k)=>`<i class="${k<n?'':'x'}"></i>`).join('')}</div>`;
+function chips(S,i){
+  const p=S.players[i],o=[];
+  if(i===S.dealer)o.push('<span class="chip">Geber</span>');
+  if(p.lives<=0)o.push('<span class="chip r">ausgeschieden</span>');
+  else if(S.status[i]==='raus')o.push('<span class="chip r">raus</span>');
+  else if(S.status[i]==='bimmelt')o.push('<span class="chip b">bimmelt</span>');
+  else if(S.status[i]==='blind')o.push('<span class="chip b">blind</span>');
+  if(S.lastRaiser===i&&S.inR[i])o.push('<span class="chip g">geklopft</span>');
+  return o.join('');
+}
+let lastKey='',shownCards=new Set();
+function render(){
+  const S=T&&T.game;
+  renderLobby();
+  if(!S){
+    $('opps').innerHTML='';$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
+    $('hand').innerHTML='';$('meinfo').textContent='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
+    $('stake').innerHTML='Es geht um <em>1</em> Leben';$('me').className='';document.title='Sivveström online';return;
+  }
+  const ps=S.players,my=mySeat(),view=my>=0?my:0,n=ps.length;
+  const others=[];for(let k=1;k<=n;k++){const i=(view+k)%n;if(my<0||i!==my)others.push(i)}
+  $('sub').textContent=`Tisch ${code} · Runde ${S.round}`;
+  $('opps').innerHTML=others.map(i=>{const p=ps[i];
+    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div></div>`}).join('');
+  $('stake').innerHTML=`Es geht um <em>${S.stake}</em> Leben`;
+  const showLast=!S.trick.length&&S.lastTrick&&S.phase==='play';
+  const cards=showLast?S.lastTrick.cards:S.trick;
+  $('trickinfo').textContent=S.phase==='over'?'':showLast?`${ps[S.lastTrick.w].name} holt Stich ${S.lastTrick.no+1} · Stich ${S.trickNo+1} von 4 beginnt`:(S.trickNo<3?`Stich ${S.trickNo+1} von 4 · nur der letzte zählt`:'Letzter Stich – der zählt!');
+  const fresh=new Set();
+  $('trick').innerHTML=cards.map(t=>{const k=S.round+':'+cs(t.c);fresh.add(k);
+    return `<div class="slot ${showLast&&S.lastTrick.w===t.p?'win':''} ${!S.inR[t.p]?'dead':''}">${cardHTML(t.c,shownCards.has(k)?'':'new')}<span>${esc(ps[t.p].name)}</span></div>`}).join('');
+  shownCards=fresh;
+  $('log').innerHTML=S.log.map(l=>`<div>${esc(l)}</div>`).join('');
+
+  const turnName=S.turn>=0?ps[S.turn].name:'';
+  const waitTxt={blind:'überlegt, ob blind geklopft wird',decide:'entscheidet: mitspielen oder raus',raise:'entscheidet nach dem Klopfen',play:'ist am Zug'}[S.phase];
+  $('wait').textContent=S.phase==='over'?'':(S.turn===my?'Du bist dran!':(turnName?`${turnName} ${waitTxt}…`:''));
+  document.title=(S.turn===my&&my>=0?'● Du bist dran · ':'')+'Sivveström online';
+
+  // eigene hand
+  $('me').hidden=my<0;
+  if(my>=0){
+    const meP=ps[my];
+    $('me').className=S.turn===my?'turn':'';
+    $('meinfo').innerHTML=`<div class="nm">${esc(meP.name)} (du) ${chips(S,my)}</div>${livesHTML(meP.lives)}`;
+    const hide=(S.phase==='blind'&&meP.lives===2)||(S.phase==='decide'&&S.blindSeat===my);
+    const myTurn=S.phase==='play'&&S.turn===my&&!busy;
+    const L=myTurn?legal(S.hands[my],S.trick):[];
+    $('hand').innerHTML=(S.hands[my]||[]).map((c,i)=>{
+      if(hide)return '<div class="card back"></div>';
+      const ok=L.includes(i);
+      return cardHTML(c,myTurn?(ok?'play':'dim'):'',ok?`data-i="${i}" tabindex="0" role="button" aria-label="${cs(c)} spielen"`:'');
+    }).join('');
+    const kb=$('knock');kb.hidden=!(myTurn&&canKnock(S,my));kb.textContent=`Klopfen auf ${S.stake+1}`;
+  }
+  renderAuto();
+  renderSheet(S,my);
+}
+function renderLobby(){
+  const show=!!code&&!!T&&!T.started;
+  $('lobby').hidden=!show;if(!show)return;
+  $('lobbyCode').textContent=code;
+  const L=$('lobbyList');L.innerHTML='';
+  seatDocs.forEach((s,k)=>{const li=document.createElement('li');li.textContent=String(s.name||'?')+(s.uid===T.host?' · Gastgeber':'')+(s.uid===me?' (du)':'')+(k>=8?' · kein Platz mehr':'');L.appendChild(li)});
+  const host=isHost();
+  $('btnStart').hidden=!host;$('btnStart').disabled=seatDocs.length<2;
+  $('lobbyNote').textContent=host?(seatDocs.length<2?'Warte auf Mitspieler…':`${Math.min(8,seatDocs.length)} Spieler. Ab 3 macht es am meisten Spaß.`):'Warte, bis der Gastgeber das Spiel startet…';
+}
+function renderAuto(){
+  const S=T&&T.game,b=$('auto');
+  if(!S||!isHost()||S.turn<0||S.turn===mySeat()||S.phase==='over'||Date.now()-(S.at||0)<40000){b.hidden=true;return}
+  b.hidden=false;b.textContent=`${S.players[S.turn].name} ist nicht da? Automatisch ziehen lassen`;
+}
+setInterval(renderAuto,5000);
+
+let sheetKey='';
+function renderSheet(S,my){
+  // 1. rundenergebnis
+  if(S.summary&&S.summary.n>seenSummary){
+    const m=S.summary,key='sum'+m.n;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
+    const w=S.players[m.w];
+    $('askT').textContent=m.w===my?'Runde gewonnen!':`${w?w.name:'?'} gewinnt die Runde`;
+    let h='';
+    if(m.trick)h+=`<div class="mini">${m.trick.map(t=>`<div class="slot ${t.p===m.w?'win':''}">${cardHTML(t.c)}<span>${esc(S.players[t.p].name)}</span></div>`).join('')}</div>`;
+    h+=`<p>${m.lines.length?m.lines.map(esc).join('<br>'):'Alle anderen sind ausgestiegen.'}</p>`;
+    if(m.out.length)h+=`<p><b>Ausgeschieden:</b> ${m.out.map(esc).join(', ')}</p>`;
+    $('askP').innerHTML=h;
+    $('askB').innerHTML='<button data-v="sum">Weiter</button>';$('ask').hidden=false;return;
+  }
+  // 2. spielende
+  if(S.phase==='over'){
+    const key='over'+S.seq;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
+    const w=S.players[S.winner];
+    $('askT').textContent=S.winner===my?'Gewonnen!':'Spiel vorbei';
+    $('askP').innerHTML=`<p>${S.winner===my?'Du hast als Einziger noch Leben. Glückwunsch!':esc((w?w.name:'?')+' hat als Letzter noch Leben und gewinnt.')}</p>${isHost()?'':'<p class="note">Der Gastgeber kann eine neue Partie starten.</p>'}`;
+    $('askB').innerHTML=(isHost()?'<button data-v="rematch">Neue Partie</button>':'')+'<button data-v="leave" class="alt">Tisch verlassen</button>';
+    $('ask').hidden=false;return;
+  }
+  // 3. eigene entscheidung
+  if(S.turn===my&&my>=0&&['blind','decide','raise'].includes(S.phase)){
+    const key='q'+S.seq;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
+    let t,p,o;
+    if(S.phase==='blind'){t='Blind klopfen?';p='Du hast nur noch 2 Leben. Du kannst jetzt auf 3 klopfen, ohne deine Karten anzusehen.';o=[['Blind auf 3','blind:y','warn'],['Karten ansehen','blind:n','alt']]}
+    else if(S.phase==='decide'){t='Mitspielen?';p=`${S.why} Spielst du um ${S.stake} Leben mit oder gehst du für ${S.costFold} raus?`;o=[['Mitspielen','decide:y'],[`Raus (−${S.costFold})`,'decide:n','alt']]}
+    else{t='Geklopft!';p=`${S.players[S.lastRaiser].name} hat geklopft, es geht um ${S.stake} Leben. Steigst du aus, verlierst du ${S.prev}.`;
+      o=[['Mitgehen','raise:go']];if(S.stake<7)o.push([`Erhöhen auf ${S.stake+1}`,'raise:up','warn']);o.push([`Raus (−${S.prev})`,'raise:fold','alt'])}
+    $('askT').textContent=t;$('askP').innerHTML=`<p>${esc(p)}</p>`;
+    $('askB').innerHTML=o.map(([l,v,c])=>`<button data-v="${v}" class="${c||''}">${esc(l)}</button>`).join('');
+    $('ask').hidden=false;return;
+  }
+  sheetKey='';$('ask').hidden=true;
+}
+
+/* ================= eingaben ================= */
+$('askB').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!T||!T.game)return;
+  const v=b.dataset.v,S=T.game,my=mySeat();
+  if(v==='sum'){seenSummary=S.summary.n;store.set('sv-seen-'+code,String(seenSummary));sheetKey='';render();return}
+  if(v==='rematch'){rematch();return}
+  if(v==='leave'){leaveTable();return}
+  const [k,a]=v.split(':');$('ask').hidden=true;sheetKey='';
+  if(k==='blind')act('blind',my,a==='y');
+  else if(k==='decide')act('decide',my,a==='y');
+  else if(k==='raise')act('raise',my,a);
+});
+$('hand').addEventListener('click',e=>{const c=e.target.closest('.card.play');if(c)act('card',mySeat(),+c.dataset.i)});
+$('hand').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('.card.play');if(c){e.preventDefault();act('card',mySeat(),+c.dataset.i)}}});
+$('knock').addEventListener('click',()=>act('knock',mySeat()));
+$('auto').addEventListener('click',()=>{if(T&&T.game)act('auto',T.game.turn)});
+$('btnCreate').addEventListener('click',createTable);
+$('btnJoin').addEventListener('click',joinTable);
+$('cj').addEventListener('keydown',e=>{if(e.key==='Enter')joinTable()});
+$('cj').addEventListener('input',()=>{$('cj').value=$('cj').value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+$('nm').addEventListener('input',()=>store.set('sv-name',myName()));
+$('btnStart').addEventListener('click',startGame);
+$('btnShare').addEventListener('click',async()=>{
+  const url=location.origin+location.pathname+'#'+code,b=$('btnShare');
+  try{if(navigator.share){await navigator.share({title:'Sivveström',text:'Komm an meinen Sivveström-Tisch! Code: '+code,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);b.textContent='Link kopiert!'}catch(e){b.textContent=url}
+  setTimeout(()=>b.textContent='Einladungslink teilen',2500);
+});
+$('btnLobbyLeave').addEventListener('click',leaveTable);
+$('btnLeave').addEventListener('click',leaveTable);
+$('btnRules').addEventListener('click',()=>$('rules').hidden=false);
+$('rulesOk').addEventListener('click',()=>$('rules').hidden=true);
+
+$('nm').value=store.get('sv-name')||'';
+const h=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z0-9]{4}$/.test(h))$('cj').value=h;
+render();
+init();
+}
+</script>
+</body>
+</html>
