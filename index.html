@@ -166,7 +166,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <ul>
     <li>Die höchste Karte der ausgespielten Farbe gewinnt den Stich, der Gewinner spielt neu aus.</li>
     <li><b>Nur der vierte Stich zählt.</b> Wer ihn holt, gewinnt die Runde, alle anderen im Spiel verlieren den Einsatz.</li>
-    <li><b>Klopfen:</b> Wer dran ist, erhöht den Einsatz um 1. Reihum geht jeder mit, erhöht weiter oder steigt aus. Wer aussteigt, verliert den Einsatz von vor der Erhöhung.</li>
+    <li><b>Klopfen:</b> Wer dran ist, erhöht den Einsatz um 1, aber nie höher, als er selbst noch Striche verträgt. Reihum geht jeder mit, erhöht weiter oder steigt aus. Wer aussteigt, verliert den Einsatz von vor der Erhöhung.</li>
     <li><b>Bimmeln:</b> Hat jemand 6 Striche, geht es automatisch um 2. Alle anderen spielen mit oder gehen für 1 raus.</li>
     <li><b>Blind klopfen:</b> Wer 5 Striche hat, darf vor dem Ansehen der Karten auf 3 klopfen. Die anderen spielen um 3 mit oder gehen für 1 raus.</li>
     <li>Wer 7 Striche hat, scheidet aus. Wer als Letzter übrig bleibt, gewinnt.</li>
@@ -195,7 +195,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 /* ================= regeln (reine funktionen auf dem spielstand S) ================= */
 // Version des Spielcodes: ältere Seiten dürfen keine Züge mehr machen, sie laden neu
-const APP_V=3;
+const APP_V=4;
 const N=S=>S.players.length;
 const nm=(S,i)=>S.players[i].name;
 function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
@@ -273,7 +273,9 @@ function endRound(S,w){
   startRound(S);
 }
 function fold(S,i,cost){const p=S.players[i];p.lives=Math.max(0,p.lives-cost);S.inR[i]=false;S.status[i]='raus';log(S,`${p.name} steigt aus (−${cost}).`)}
-function canKnock(S,i){return S.phase==='play'&&S.turn===i&&S.lastRaiser!==i&&countIn(S)>1&&S.stake<7}
+// Klopfen nur so hoch, wie man selbst noch Striche verträgt
+const canUp=(S,i)=>S.stake+1<=S.players[i].lives;
+function canKnock(S,i){return S.phase==='play'&&S.turn===i&&S.lastRaiser!==i&&countIn(S)>1&&canUp(S,i)}
 
 const A={
   blind(S,i,yes){
@@ -297,7 +299,7 @@ const A={
   },
   raise(S,j,d){
     if(S.phase!=='raise'||S.turn!==j)return false;
-    if(d==='up'&&S.stake<7){
+    if(d==='up'&&canUp(S,j)){
       S.prev=S.stake;S.stake++;S.lastRaiser=j;log(S,`${nm(S,j)} geht mit und erhöht auf ${S.stake}!`);
       S.queue=seats(S,(j+1)%N(S),k=>S.inR[k]&&k!==j);advanceRaise(S);return true;
     }
@@ -672,7 +674,7 @@ function renderSheet(S,my){
     if(S.phase==='blind'){t='Blind klopfen?';p='Du hast 5 Striche. Du kannst jetzt auf 3 klopfen, ohne deine Karten anzusehen.';o=[['Blind auf 3','blind:y','warn'],['Karten ansehen','blind:n','alt']]}
     else if(S.phase==='decide'){t='Mitspielen?';p=`${S.why} Spielst du um ${S.stake} mit oder gehst du für ${S.costFold} raus?`;o=[['Mitspielen','decide:y'],[`Raus (−${S.costFold})`,'decide:n','alt']]}
     else{t='Geklopft!';p=`${S.players[S.lastRaiser].name} hat geklopft, es geht um ${S.stake}. Steigst du aus, verlierst du ${S.prev}.`;
-      o=[['Mitgehen','raise:go']];if(S.stake<7)o.push([`Erhöhen auf ${S.stake+1}`,'raise:up','warn']);o.push([`Raus (−${S.prev})`,'raise:fold','alt'])}
+      o=[['Mitgehen','raise:go']];if(canUp(S,my))o.push([`Erhöhen auf ${S.stake+1}`,'raise:up','warn']);o.push([`Raus (−${S.prev})`,'raise:fold','alt'])}
     $('askT').textContent=t;$('askP').innerHTML=`<p>${esc(p)}</p>`;
     $('askB').innerHTML=o.map(([l,v,c])=>`<button data-v="${v}" class="${c||''}">${esc(l)}</button>`).join('');
     $('ask').hidden=false;return;
