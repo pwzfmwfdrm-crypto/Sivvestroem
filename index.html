@@ -194,6 +194,8 @@ const FULL=[];for(let s=0;s<4;s++)for(let r=0;r<8;r++)FULL.push({s,r});
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
 /* ================= regeln (reine funktionen auf dem spielstand S) ================= */
+// Version des Spielcodes: ältere Seiten dürfen keine Züge mehr machen, sie laden neu
+const APP_V=3;
 const N=S=>S.players.length;
 const nm=(S,i)=>S.players[i].name;
 function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
@@ -323,7 +325,7 @@ function advanceRaise(S){
   continuePlay(S);
 }
 function newGameState(players,seq){
-  const S={players:players.map(p=>({uid:p.uid,name:p.name,lives:7})),dealer:Math.random()*players.length|0,round:0,log:[],seq:seq||1,summary:null};
+  const S={v:APP_V,players:players.map(p=>({uid:p.uid,name:p.name,lives:7})),dealer:Math.random()*players.length|0,round:0,log:[],seq:seq||1,summary:null};
   startRound(S);return S;
 }
 
@@ -393,6 +395,11 @@ function openTable(c){
     seatDocs=Object.entries(d.seats||{}).map(([uid,s])=>({uid,...s})).sort((a,b)=>(a.at||0)-(b.at||0));
     T={host:d.host,started:!!d.started,game};
     $('wait').textContent='';
+    if(game&&(game.v||0)>APP_V){
+      let last=0;try{last=+sessionStorage.getItem('sv-reload')||0}catch(e){}
+      if(Date.now()-last>60000){try{sessionStorage.setItem('sv-reload',String(Date.now()))}catch(e){}location.reload();return}
+      $('wait').textContent='Es gibt eine neue Version des Spiels. Bitte die Seite neu laden.';
+    }
     if(game)pushGame(game);else{resetShown();render()}
   },e=>{clearTimeout(loadTimer);$('wait').textContent='Verbindung zum Tisch verloren. Lade die Seite neu.'});
 }
@@ -448,7 +455,9 @@ async function act(name,seat,...args){
     const ok=await DB.tx(tp()+'/game',cur=>{
       if(cur===null||cur===undefined)return cur;
       let S;try{S=JSON.parse(cur)}catch(e){return}
+      if((S.v||0)>APP_V)return;
       if(!A[name](S,seat,...args))return;
+      S.v=APP_V;
       S.seq=(S.seq||0)+1;S.at=Date.now();
       return JSON.stringify(S);
     });
