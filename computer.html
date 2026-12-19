@@ -531,7 +531,7 @@ async function round(id){
 
   let leader=order.find(i=>ps[i].inRound);
   for(let t=0;t<4&&!G.roundOver;t++){
-    Object.assign(G,{trickNo:t,trick:[],leader,trickWin:-1,hold:t});render();
+    Object.assign(G,{trickNo:t,trick:[],leader,trickWin:-1,hold:t});render();if(t)odds();
     for(const i of seats(leader,()=>true)){
       if(G.roundOver)break;
       if(!ps[i].inRound||G.trick.some(x=>x.p===i))continue;
@@ -542,7 +542,7 @@ async function round(id){
     G.trickWin=w;G.trickWins[t]=w;G.turn=-1;
     log(t<3?`${ps[w].name} ${w===0?'holst':'holt'} Stich ${t+1}${w===0?' und spielst':' und spielt'} aus.`:`${ps[w].name} ${w===0?'holst':'holt'} den letzten Stich!`);
     await sleep(t<3?1300:1500);guard(id);
-    await collect();guard(id);odds();
+    await collect();guard(id);
     leader=w;
     if(t===3){G.roundOver=true;G.roundWinner=w}
   }
@@ -709,7 +709,8 @@ function odds(){
   const me=P()[0];
   if(!me.inRound||!me.hand.length||G.hideHuman||G.roundOver){G.odds=null;render();return}
   const pro=G.pro,an=G.analyzing;G.pro=false;G.analyzing=true;
-  try{G.odds=estimateWin(0,800)}finally{G.pro=pro;G.analyzing=an}
+  // darf das Spiel nie anhalten, auch wenn die Rechnung scheitert
+  try{G.odds=estimateWin(0,800)}catch(e){G.odds=null}finally{G.pro=pro;G.analyzing=an}
   render();
 }
 function humanMove(canKnock){
