@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sivveström online</title>
-<meta name="description" content="Das Eifeler Kartenspiel Sivveström online mit Freunden: einen Tisch eröffnen, Freunde treten mit einem kurzen Code bei, und jeder spielt auf dem eigenen Handy mit den eigenen Karten. Skatblatt, vier Karten pro Spieler, sieben Leben, nur der letzte Stich zählt, mit Klopfen, Bimmeln und blind Klopfen. Grüner Spieltisch mit gezeichneten Karten. Auch bekannt als Siebenström oder Stichspiel.">
+<meta name="description" content="Das Eifeler Kartenspiel Sivveström online mit Freunden: einen Tisch eröffnen, Freunde treten mit einem kurzen Code bei, und jeder spielt auf dem eigenen Handy mit den eigenen Karten. Skatblatt, vier Karten pro Spieler, Strichliste bis sieben, gelegte Karten liegen vor jedem Spieler, nur der letzte Stich zählt, mit Klopfen, Bimmeln und blind Klopfen. Grüner Spieltisch mit gezeichneten Karten. Auch bekannt als Siebenström oder Stichspiel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -32,13 +32,24 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 .nm{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .chip{font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;background:rgba(255,255,255,.14)}
 .chip.g{background:var(--acc);color:#2a1d00}.chip.b{background:var(--danger);color:#2a0500}.chip.r{background:rgba(255,255,255,.08);color:var(--mute)}
-.lives{display:flex;gap:3px;margin:5px 0 4px}
-.lives i{width:11px;height:11px;border-radius:50%;background:var(--danger);display:block}
-.lives i.x{background:transparent;border:1.5px solid rgba(255,255,255,.3)}
+.lives{display:flex;align-items:center;gap:8px;margin:5px 0 4px;min-height:22px;font-size:12px;color:var(--mute)}
+.lives svg{height:22px;width:auto;overflow:visible}
+.lives line{stroke:#fbf6ea;stroke-width:2.4;stroke-linecap:round}
+.lives line.q{stroke:var(--danger)}
+.laid{display:flex;padding-left:2px;margin-top:16px;min-height:50px;align-items:flex-end}
+.laid .mini{width:36px;height:50px;border-radius:6px;background:var(--card);color:var(--cardink);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 16px/1.05 Bitter,serif;box-shadow:0 2px 4px rgba(0,0,0,.3);position:relative;flex:none}
+.laid .mini+.mini{margin-left:-11px}
+.laid .mini.red{color:var(--red)}.laid .mini.won{box-shadow:0 0 0 2.5px var(--acc),0 2px 4px rgba(0,0,0,.3)}
+.laid .mini small{position:absolute;top:-14px;font:600 10px 'Source Sans 3',sans-serif;color:var(--mute)}
+.laid.none{font-size:12px;color:var(--mute);align-items:center;margin-top:8px;min-height:20px}
+.fly{position:fixed;margin:0;z-index:8;pointer-events:none;transform-origin:0 0}
+.bang{position:fixed;z-index:10;pointer-events:none;width:150px;height:110px;display:grid;place-items:center;transform:translate(-50%,-50%)}
+.bang svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.bang b{position:relative;font:800 27px/1 Bitter,Georgia,serif;color:#c8202f;-webkit-text-stroke:1px #2a1d00;letter-spacing:.5px;transform:rotate(-8deg)}
 .backs{display:flex;gap:3px}
 .backs b{width:14px;height:20px;border-radius:3px;background:repeating-linear-gradient(45deg,#8e1b26 0 3px,#b52a36 3px 6px);border:1.5px solid #fff3}
 
-#center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 0;min-height:220px}
+#center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 0;min-height:0}
 #stake{font-family:Bitter,serif;font-weight:800;font-size:20px;background:var(--wood);border-radius:99px;padding:6px 18px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
 #stake em{font-style:normal;color:var(--acc)}
 #trickinfo{color:var(--mute);font-size:14px;text-align:center}
@@ -54,15 +65,17 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 .card .mid{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;padding-top:10px}
 .card.back{background:repeating-linear-gradient(45deg,#8e1b26 0 6px,#b52a36 6px 12px);border:3px solid #fffdf6}
 @keyframes pop{from{transform:translateY(8px) scale(.94);opacity:0}}
-#log{min-height:44px;text-align:center;font-size:15px;color:var(--ink);max-width:560px}
+#log{min-height:40px;text-align:center;font-size:15px;color:var(--ink);max-width:560px}
 #log div:not(:last-child){color:var(--mute);font-size:13px}
 #wait{color:var(--acc);font-weight:700;text-align:center}
 #auto{background:rgba(255,255,255,.12);color:var(--ink);font-size:14px;min-height:40px}
 
 #me{background:rgba(0,0,0,.25);border-radius:18px;padding:10px 12px 12px;border:2px solid transparent}
 #me.turn{border-color:var(--acc)}
+#mylaid .laid{margin-top:14px}#mylaid .laid.none{margin-top:0}
+#me .laid.none{display:none}
 #mehead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#hand{display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;min-height:110px}
+#hand{display:flex;justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap;min-height:110px}
 #hand .card{width:76px;height:110px}
 #hand .card.play{cursor:pointer;transform:translateY(-6px);box-shadow:0 0 0 3px var(--acc),0 8px 16px rgba(0,0,0,.4);transition:transform .12s}
 #hand .card.play:hover{transform:translateY(-12px)}
@@ -102,7 +115,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 </header>
 <div id="opps"></div>
 <section id="center">
-  <div id="stake">Es geht um <em>1</em> Leben</div>
+  <div id="stake">Es geht um <em>1</em></div>
   <div id="trickinfo"></div>
   <div id="trick"></div>
   <div id="log"></div>
@@ -110,7 +123,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <button id="auto" hidden></button>
 </section>
 <section id="me">
-  <div id="mehead"><div id="meinfo"></div><button id="knock" hidden>Klopfen</button></div>
+  <div id="mehead"><div id="meinfo"></div><div id="mylaid"></div><button id="knock" hidden>Klopfen</button></div>
   <div id="hand"></div>
 </section>
 </div>
@@ -145,7 +158,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 <div class="sheet" id="rules" hidden><div class="panel">
   <h2>So geht Sivveström</h2>
   <ul>
-    <li>Ab 3 Spielern, Skatblatt mit 32 Karten. Jeder hat 7 Leben und bekommt 4 Karten.</li>
+    <li>Ab 3 Spielern, Skatblatt mit 32 Karten. Jeder bekommt 4 Karten. Wer verliert, bekommt Striche, beim 7. Strich ist man raus.</li>
     <li>Der Spieler neben dem Geber spielt aus. Farbe muss bedient werden.</li>
     <li>Rangfolge pro Farbe, von niedrig nach hoch:</li>
   </ul>
@@ -154,9 +167,9 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
     <li>Die höchste Karte der ausgespielten Farbe gewinnt den Stich, der Gewinner spielt neu aus.</li>
     <li><b>Nur der vierte Stich zählt.</b> Wer ihn holt, gewinnt die Runde, alle anderen im Spiel verlieren den Einsatz.</li>
     <li><b>Klopfen:</b> Wer dran ist, erhöht den Einsatz um 1. Reihum geht jeder mit, erhöht weiter oder steigt aus. Wer aussteigt, verliert den Einsatz von vor der Erhöhung.</li>
-    <li><b>Bimmeln:</b> Hat jemand nur noch 1 Leben, geht es automatisch um 2. Alle anderen spielen mit oder gehen für 1 raus.</li>
-    <li><b>Blind klopfen:</b> Wer nur noch 2 Leben hat, darf vor dem Ansehen der Karten auf 3 klopfen. Die anderen spielen um 3 mit oder gehen für 1 raus.</li>
-    <li>Wer keine Leben mehr hat, scheidet aus. Der Letzte mit Leben gewinnt.</li>
+    <li><b>Bimmeln:</b> Hat jemand 6 Striche, geht es automatisch um 2. Alle anderen spielen mit oder gehen für 1 raus.</li>
+    <li><b>Blind klopfen:</b> Wer 5 Striche hat, darf vor dem Ansehen der Karten auf 3 klopfen. Die anderen spielen um 3 mit oder gehen für 1 raus.</li>
+    <li>Wer 7 Striche hat, scheidet aus. Wer als Letzter übrig bleibt, gewinnt.</li>
   </ul>
   <h3>Online spielen</h3>
   <ul>
@@ -202,7 +215,7 @@ function startRound(S){
   const ps=S.players;
   if(ps.filter(p=>p.lives>0).length<=1){S.phase='over';S.turn=-1;S.winner=ps.findIndex(p=>p.lives>0);return}
   const deck=shuffle(FULL.map(c=>({...c})));
-  S.inR=ps.map(p=>p.lives>0);S.status=ps.map(p=>p.lives>0?'':'weg');S.hands=ps.map(()=>[]);
+  S.laid=ps.map(()=>[]);S.trickWins=[];S.inR=ps.map(p=>p.lives>0);S.status=ps.map(p=>p.lives>0?'':'weg');S.hands=ps.map(()=>[]);
   const order=seats(S,(S.dealer+1)%N(S),i=>ps[i].lives>0);
   for(let k=0;k<4;k++)for(const i of order)S.hands[i].push(deck.pop());
   order.forEach(i=>S.hands[i].sort((a,b)=>a.s-b.s||a.r-b.r));
@@ -217,7 +230,7 @@ function afterBlind(S){
   if(bimm.length){
     S.stake=2;bimm.forEach(i=>S.status[i]='bimmelt');
     const names=bimm.map(i=>nm(S,i)).join(' und ');
-    S.why=`${names} ${bimm.length>1?'bimmeln':'bimmelt'}, es geht um 2 Leben.`;log(S,S.why);
+    S.why=`${names} ${bimm.length>1?'bimmeln':'bimmelt'}, es geht um 2.`;log(S,S.why);
     S.phase='decide';S.costFold=1;S.queue=order.filter(i=>ps[i].lives!==1);advanceDecide(S);
   }else startPlay(S);
 }
@@ -240,7 +253,7 @@ function continuePlay(S){
 }
 function resolveTrick(S){
   const w=winnerOf(S.trick,S.inR);
-  S.lastTrick={cards:S.trick,w,no:S.trickNo};
+  S.lastTrick={cards:S.trick,w,no:S.trickNo};(S.trickWins=S.trickWins||[])[S.trickNo]=w;
   if(S.trickNo<3){log(S,`${nm(S,w)} holt Stich ${S.trickNo+1} und spielt aus.`);S.trickNo++;S.leader=w;S.trick=[];continuePlay(S)}
   else endRound(S,w);
 }
@@ -250,7 +263,7 @@ function endRound(S,w){
   const out=ps.map((_,i)=>i).filter(i=>ps[i].lives===0&&S.status[i]!=='weg');
   const lastAll=S.lastTrick&&S.lastTrick.no===3&&S.trickNo===3;
   S.summary={n:S.round,w,stake:S.stake,
-    lines:losers.map(i=>`${nm(S,i)}: −${S.stake} (noch ${ps[i].lives})`),
+    lines:losers.map(i=>`${nm(S,i)}: +${S.stake} ${S.stake===1?'Strich':'Striche'} (jetzt ${7-ps[i].lives})`),
     out:out.map(i=>nm(S,i)),trick:lastAll?S.lastTrick.cards:null,
     folded:ps.map((p,i)=>S.status[i]==='raus'?p.name:null).filter(Boolean)};
   S.trick=[];S.turn=-1;
@@ -291,7 +304,7 @@ const A={
   },
   card(S,i,idx){
     if(S.phase!=='play'||S.turn!==i||!legal(S.hands[i],S.trick).includes(idx))return false;
-    const c=S.hands[i].splice(idx,1)[0];S.trick.push({p:i,c});continuePlay(S);return true;
+    const c=S.hands[i].splice(idx,1)[0];S.trick.push({p:i,c});if(!S.laid)S.laid=S.players.map(()=>[]);S.laid[i].push({c,t:S.trickNo});continuePlay(S);return true;
   },
   auto(S,i){
     if(S.turn!==i)return false;
@@ -359,7 +372,7 @@ async function init(){
 function closeTable(){
   if(unsubT)unsubT();unsubT=null;
   clearTimeout(loadTimer);
-  code=null;T=null;seatDocs=[];store.set('sv-online-table',null);
+  code=null;T=null;seatDocs=[];resetShown();store.set('sv-online-table',null);
   history.replaceState(null,'',location.pathname+location.search);
   $('lobby').hidden=true;$('ask').hidden=true;$('start').hidden=false;$('btnLeave').hidden=true;
   render();
@@ -379,7 +392,8 @@ function openTable(c){
     let game=null;try{game=d.game?JSON.parse(d.game):null}catch(e){}
     seatDocs=Object.entries(d.seats||{}).map(([uid,s])=>({uid,...s})).sort((a,b)=>(a.at||0)-(b.at||0));
     T={host:d.host,started:!!d.started,game};
-    $('wait').textContent='';render();
+    $('wait').textContent='';
+    if(game)pushGame(game);else{resetShown();render()}
   },e=>{clearTimeout(loadTimer);$('wait').textContent='Verbindung zum Tisch verloren. Lade die Seite neu.'});
 }
 
@@ -445,7 +459,109 @@ async function act(name,seat,...args){
 
 /* ================= darstellung ================= */
 const cardHTML=(c,cls='',attr='')=>`<div class="card ${c.s>=2?'red':''} ${cls}" ${attr}><div class="tl">${RANKS[c.r]}<span>${SUITS[c.s]}</span></div><div class="mid">${SUITS[c.s]}</div></div>`;
-const livesHTML=n=>`<div class="lives" aria-label="${n} Leben">${Array.from({length:7},(_,k)=>`<i class="${k<n?'':'x'}"></i>`).join('')}</div>`;
+// Strichliste: 4 Striche, der 5. quer durch
+function livesHTML(n){
+  const lost=7-n;let x=2,o='';
+  for(let k=0;k<lost;k++){
+    if(k%5===4){o+=`<line class="q" x1="${x-30}" y1="17" x2="${x-4}" y2="5"/>`;x+=6}
+    else{const t=(k*7%3)-1;o+=`<line x1="${x+t*.6}" y1="2" x2="${x-t*.4}" y2="20"/>`;x+=7}
+  }
+  return `<div class="lives" aria-label="${lost} von 7 Strichen">${lost?`<svg viewBox="0 0 ${Math.max(x,4)} 22" width="${Math.max(x,4)}">${o}</svg>`:''}<span>${lost?'':'keine Striche'}${lost>=7?'raus':''}</span></div>`;
+}
+// vor jedem Spieler: seine gelegten Karten dieser Runde, leicht überlappend; Stichgewinn gelb umrandet
+function laidHTML(S,i){
+  const L=((S.laid&&S.laid[i])||[]).filter(x=>x.t!==S.hold);
+  if(!L.length)return '<div class="laid none">noch nichts gelegt</div>';
+  const W=S.trickWins||[];
+  return `<div class="laid">${L.map(x=>`<div class="mini ${x.c.s>=2?'red':''} ${W[x.t]===i?'won':''}" data-k="${cs(x.c)}" title="Stich ${x.t+1}"><small>${x.t+1}</small>${RANKS[x.c.r]}<span>${SUITS[x.c.s]}</span></div>`).join('')}</div>`;
+}
+/* ---------- anzeige mit pausen und animationen ---------- */
+// Die Anzeige läuft dem Spielstand hinterher: Ein fertiger Stich bleibt kurz in der Mitte liegen,
+// dann gleiten die Karten zurück vor ihre Spieler.
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+let shown=null,queue=[],holdTimer=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+function pushGame(g){queue.push(g);step()}
+function resetShown(){shown=null;queue=[];clearTimeout(holdTimer);holdTimer=null}
+function step(){
+  if(holdTimer||!queue.length)return;
+  const Ng=queue.shift(),P=shown;
+  if(P&&Ng&&(Ng.seq||0)<(P.seq||0)&&Ng.players.length===P.players.length&&Ng.players.every((x,i)=>x.uid===P.players[i].uid)&&Ng.round<=P.round){step();return}
+  let D=null,kind='';
+  if(P&&Ng&&P.players.length===Ng.players.length&&(Ng.seq||0)>=(P.seq||0)){
+    if(Ng.round===P.round&&Ng.lastTrick&&(!P.lastTrick||P.lastTrick.no!==Ng.lastTrick.no)){
+      D=clone(Ng);Object.assign(D,{trick:Ng.lastTrick.cards,trickWin:Ng.lastTrick.w,turn:-1,hold:Ng.lastTrick.no,trickNo:Ng.lastTrick.no,phase:'play'});kind='trick';
+    }else if(Ng.summary&&Ng.summary.n===P.round&&Ng.round!==P.round&&Ng.summary.trick){
+      D=clone(P);Object.assign(D,{trick:Ng.summary.trick,trickWin:Ng.summary.w,turn:-1,hold:3,trickNo:3,phase:'play'});kind='round';
+    }
+    const kn=Ng.round===P.round&&Ng.stake>P.stake&&Ng.lastRaiser>=0&&(Ng.phase==='raise'||Ng.status&&Ng.status[Ng.lastRaiser]==='blind'||P.phase==='raise');
+    if(kn)setTimeout(()=>knockFx(Ng.lastRaiser),30);
+  }
+  if(!D){shown=Ng;render();step();return}
+  shown=D;render();
+  holdTimer=setTimeout(()=>{
+    holdTimer=null;
+    const rects=[...$('trick').querySelectorAll('.card')].map(e=>[e.dataset.k,e.getBoundingClientRect(),e.parentElement.dataset.p]);
+    shown=Ng;render();
+    if(kind==='trick')collect(rects);
+    step();
+  },kind==='round'?1800:1500);
+}
+const seatEl=i=>i===mySeat()?$('me'):document.querySelector(`#opps [data-seat="${i}"]`);
+function srcRect(i){
+  if(i===mySeat()){const h=$('hand');return h?h.getBoundingClientRect():null}
+  const s=seatEl(i);if(!s)return null;
+  const b=s.querySelector('.backs b:last-child')||s;return b.getBoundingClientRect();
+}
+const midOf=r=>[r.left+r.width/2,r.top+r.height/2];
+function flyIn(el,from){
+  if(!el||!from||RM.matches)return;
+  const to=el.getBoundingClientRect(),[ax,ay]=midOf(from),[bx,by]=midOf(to);
+  const sc=Math.max(.3,Math.min(1,from.width/to.width));
+  el.animate([{transform:`translate(${ax-bx}px,${ay-by}px) scale(${sc})`,opacity:.85},{transform:'none',opacity:1}],{duration:700,easing:'cubic-bezier(.25,.6,.3,1)'});
+}
+function collect(rects){
+  if(RM.matches)return;
+  for(const [k,r] of rects){
+    const m=document.querySelector(`.laid .mini[data-k="${k}"]`);if(!m||!r)continue;
+    const c=FULL.find(x=>cs(x)===k);if(!c)continue;
+    const w=document.createElement('div');w.innerHTML=cardHTML(c);const el=w.firstElementChild;
+    el.classList.add('fly');Object.assign(el.style,{left:r.left+'px',top:r.top+'px'});
+    document.body.appendChild(el);m.style.visibility='hidden';
+    const to=m.getBoundingClientRect(),w0=el.offsetWidth||68;
+    el.animate([{transform:`scale(${r.width/w0})`},{transform:`translate(${to.left-r.left}px,${to.top-r.top}px) scale(${to.width/w0})`}],{duration:550,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'})
+      .finished.catch(()=>{}).then(()=>{el.remove();m.style.visibility=''});
+  }
+}
+// Stichkarten nur ergänzen statt neu zeichnen, damit laufende Animationen nicht abbrechen
+function renderTrick(S,cards,win){
+  const box=$('trick'),ps=S.players;
+  const keys=cards.map(t=>cs(t.c)),have=[...box.children].map(e=>e.dataset.k);
+  if(have.length>keys.length||have.some((k,i)=>k!==keys[i]))box.innerHTML='';
+  cards.forEach((t,k)=>{
+    let el=box.children[k];
+    if(!el){
+      const w=document.createElement('div');w.innerHTML=`<div class="slot" data-k="${keys[k]}" data-p="${t.p}">${cardHTML(t.c,'','data-k="'+keys[k]+'"')}<span></span></div>`;el=w.firstElementChild;box.appendChild(el);
+      el.querySelector(':scope>span').textContent=ps[t.p].name;
+      flyIn(el.querySelector('.card'),srcRect(t.p));
+    }
+    const cls=`slot ${win===t.p?'win':''} ${!S.inR[t.p]?'dead':''}`;
+    if(el.className!==cls)el.className=cls;
+  });
+}
+// Comic-Klopfen über dem Platz des Spielers
+function knockFx(i){
+  const s=seatEl(i);if(!s)return;const r=s.getBoundingClientRect();
+  const el=document.createElement('div');el.className='bang';
+  const pts=[];for(let k=0;k<28;k++){const a=k/28*Math.PI*2,R=k%2?.6:(k%4?1:.9);pts.push(`${(75+Math.cos(a)*72*R).toFixed(1)},${(55+Math.sin(a)*52*R).toFixed(1)}`)}
+  el.innerHTML=`<svg viewBox="0 0 150 110" aria-hidden="true"><polygon points="${pts.join(' ')}" fill="#f2b632" stroke="#2a1d00" stroke-width="3" stroke-linejoin="round"/></svg><b>KLOPF!</b>`;
+  el.style.left=(r.left+r.width/2)+'px';el.style.top=(r.top+Math.min(r.height/2,60))+'px';
+  document.body.appendChild(el);
+  const TR=(sc,d)=>`translate(-50%,-50%) scale(${sc}) rotate(${d}deg)`;
+  const kf=RM.matches?[{opacity:1},{opacity:1,offset:.8},{opacity:0}]:
+    [{transform:TR(.2,-25),opacity:0},{transform:TR(1.18,6),opacity:1,offset:.16},{transform:TR(.95,-5),offset:.28},{transform:TR(1.06,4),offset:.4},{transform:TR(1,0),opacity:1,offset:.8},{transform:TR(.85,0),opacity:0}];
+  el.animate(kf,{duration:1200,easing:'ease-out',fill:'forwards'}).finished.then(()=>el.remove(),()=>el.remove());
+}
 function chips(S,i){
   const p=S.players[i],o=[];
   if(i===S.dealer)o.push('<span class="chip">Geber</span>');
@@ -456,28 +572,23 @@ function chips(S,i){
   if(S.lastRaiser===i&&S.inR[i])o.push('<span class="chip g">geklopft</span>');
   return o.join('');
 }
-let lastKey='',shownCards=new Set();
 function render(){
-  const S=T&&T.game;
+  const S=T&&T.game?shown:null;
   renderLobby();
   if(!S){
     $('opps').innerHTML='';$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
-    $('hand').innerHTML='';$('meinfo').textContent='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
-    $('stake').innerHTML='Es geht um <em>1</em> Leben';$('me').className='';document.title='Sivveström online';return;
+    $('hand').innerHTML='';$('meinfo').textContent='';$('mylaid').innerHTML='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
+    $('stake').innerHTML='Es geht um <em>1</em>';$('me').className='';document.title='Sivveström online';return;
   }
   const ps=S.players,my=mySeat(),view=my>=0?my:0,n=ps.length;
   const others=[];for(let k=1;k<=n;k++){const i=(view+k)%n;if(my<0||i!==my)others.push(i)}
   $('sub').textContent=`Tisch ${code} · Runde ${S.round}`;
   $('opps').innerHTML=others.map(i=>{const p=ps[i];
-    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div></div>`}).join('');
-  $('stake').innerHTML=`Es geht um <em>${S.stake}</em> Leben`;
-  const showLast=!S.trick.length&&S.lastTrick&&S.phase==='play';
-  const cards=showLast?S.lastTrick.cards:S.trick;
-  $('trickinfo').textContent=S.phase==='over'?'':showLast?`${ps[S.lastTrick.w].name} holt Stich ${S.lastTrick.no+1} · Stich ${S.trickNo+1} von 4 beginnt`:(S.trickNo<3?`Stich ${S.trickNo+1} von 4 · nur der letzte zählt`:'Letzter Stich – der zählt!');
-  const fresh=new Set();
-  $('trick').innerHTML=cards.map(t=>{const k=S.round+':'+cs(t.c);fresh.add(k);
-    return `<div class="slot ${showLast&&S.lastTrick.w===t.p?'win':''} ${!S.inR[t.p]?'dead':''}">${cardHTML(t.c,shownCards.has(k)?'':'new')}<span>${esc(ps[t.p].name)}</span></div>`}).join('');
-  shownCards=fresh;
+    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div>${laidHTML(S,i)}</div>`}).join('');
+  $('stake').innerHTML=`Es geht um <em>${S.stake}</em>`;
+  const holding=S.hold!==undefined&&S.hold>=0;
+  $('trickinfo').textContent=S.phase==='over'?'':holding?`${ps[S.trickWin].name} holt Stich ${S.hold+1}`:(S.trickNo<3?`Stich ${S.trickNo+1} von 4 · nur der letzte zählt`:'Letzter Stich – der zählt!');
+  renderTrick(S,S.phase==='over'?[]:S.trick,holding?S.trickWin:-1);
   $('log').innerHTML=S.log.map(l=>`<div>${esc(l)}</div>`).join('');
 
   const turnName=S.turn>=0?ps[S.turn].name:'';
@@ -491,8 +602,9 @@ function render(){
     const meP=ps[my];
     $('me').className=S.turn===my?'turn':'';
     $('meinfo').innerHTML=`<div class="nm">${esc(meP.name)} (du) ${chips(S,my)}</div>${livesHTML(meP.lives)}`;
+    $('mylaid').innerHTML=laidHTML(S,my);
     const hide=(S.phase==='blind'&&meP.lives===2)||(S.phase==='decide'&&S.blindSeat===my);
-    const myTurn=S.phase==='play'&&S.turn===my&&!busy;
+    const myTurn=S.phase==='play'&&S.turn===my&&!busy&&!holdTimer;
     const L=myTurn?legal(S.hands[my],S.trick):[];
     $('hand').innerHTML=(S.hands[my]||[]).map((c,i)=>{
       if(hide)return '<div class="card back"></div>';
@@ -540,7 +652,7 @@ function renderSheet(S,my){
     const key='over'+S.seq;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
     const w=S.players[S.winner];
     $('askT').textContent=S.winner===my?'Gewonnen!':'Spiel vorbei';
-    $('askP').innerHTML=`<p>${S.winner===my?'Du hast als Einziger noch Leben. Glückwunsch!':esc((w?w.name:'?')+' hat als Letzter noch Leben und gewinnt.')}</p>${isHost()?'':'<p class="note">Der Gastgeber kann eine neue Partie starten.</p>'}`;
+    $('askP').innerHTML=`<p>${S.winner===my?'Du bist als Einziger übrig geblieben. Glückwunsch!':esc((w?w.name:'?')+' ist als Letzter übrig und gewinnt.')}</p>${isHost()?'':'<p class="note">Der Gastgeber kann eine neue Partie starten.</p>'}`;
     $('askB').innerHTML=(isHost()?'<button data-v="rematch">Neue Partie</button>':'')+'<button data-v="leave" class="alt">Tisch verlassen</button>';
     $('ask').hidden=false;return;
   }
@@ -548,9 +660,9 @@ function renderSheet(S,my){
   if(S.turn===my&&my>=0&&['blind','decide','raise'].includes(S.phase)){
     const key='q'+S.seq;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
     let t,p,o;
-    if(S.phase==='blind'){t='Blind klopfen?';p='Du hast nur noch 2 Leben. Du kannst jetzt auf 3 klopfen, ohne deine Karten anzusehen.';o=[['Blind auf 3','blind:y','warn'],['Karten ansehen','blind:n','alt']]}
-    else if(S.phase==='decide'){t='Mitspielen?';p=`${S.why} Spielst du um ${S.stake} Leben mit oder gehst du für ${S.costFold} raus?`;o=[['Mitspielen','decide:y'],[`Raus (−${S.costFold})`,'decide:n','alt']]}
-    else{t='Geklopft!';p=`${S.players[S.lastRaiser].name} hat geklopft, es geht um ${S.stake} Leben. Steigst du aus, verlierst du ${S.prev}.`;
+    if(S.phase==='blind'){t='Blind klopfen?';p='Du hast 5 Striche. Du kannst jetzt auf 3 klopfen, ohne deine Karten anzusehen.';o=[['Blind auf 3','blind:y','warn'],['Karten ansehen','blind:n','alt']]}
+    else if(S.phase==='decide'){t='Mitspielen?';p=`${S.why} Spielst du um ${S.stake} mit oder gehst du für ${S.costFold} raus?`;o=[['Mitspielen','decide:y'],[`Raus (−${S.costFold})`,'decide:n','alt']]}
+    else{t='Geklopft!';p=`${S.players[S.lastRaiser].name} hat geklopft, es geht um ${S.stake}. Steigst du aus, verlierst du ${S.prev}.`;
       o=[['Mitgehen','raise:go']];if(S.stake<7)o.push([`Erhöhen auf ${S.stake+1}`,'raise:up','warn']);o.push([`Raus (−${S.prev})`,'raise:fold','alt'])}
     $('askT').textContent=t;$('askP').innerHTML=`<p>${esc(p)}</p>`;
     $('askB').innerHTML=o.map(([l,v,c])=>`<button data-v="${v}" class="${c||''}">${esc(l)}</button>`).join('');
