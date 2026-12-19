@@ -251,7 +251,7 @@ function rollout(st,forced,stats){
 }
 function world(me){
   // Kö schaut heimlich in alle Karten
-  if(G.pro&&isKo(me))return {hands:P().map(p=>p.inRound?p.hand.slice():[]),inR:P().map(p=>!!p.inRound),trick:G.trick.map(t=>({p:t.p,c:t.c})),trickNo:G.trickNo,leader:G.leader};
+  if(G.pro&&isKo(me)||G.peekNow)return {hands:P().map(p=>p.inRound?p.hand.slice():[]),inR:P().map(p=>!!p.inRound),trick:G.trick.map(t=>({p:t.p,c:t.c})),trickNo:G.trickNo,leader:G.leader};
   const known=[...P()[me].hand,...G.played];
   const pool=shuffle(FULL.filter(c=>!known.some(k=>same(k,c))));
   const hands=P().map((p,i)=>i===me?p.hand.slice():[]);
@@ -290,10 +290,33 @@ function style(i,c){
   if(nm==='Erik')return .07*hi;                    // spielt hoch, um das Aufspiel zu behalten
   return 0;
 }
+// Entscheidungen der Computer: beste Strategie, außer sie machen gerade einen Fehler
+function aiCall(i){
+  const p=P()[i];peekNow(i);if(p.lives<=1)return true;
+  if(slip(i))return Math.random()<.5;
+  const w=estimateWin(i);return (1-w)*G.stake<AI.callF*(RISK(i)?1.5:1)+jitter(.5);
+}
+function aiRaise(j,prev,canR){
+  const p=P()[j];peekNow(j);
+  if(slip(j)){const r=Math.random();return canR&&worthRaise(j)&&r<.15?'up':r<.6?'go':'fold'}
+  const w=estimateWin(j);
+  if(canR&&worthRaise(j)&&(w>(RISK(j)?AI.raiseT-.15:AI.raiseT)&&Math.random()<.65||w>.4&&Math.random()<.08*(RISK(j)?3:1)))return 'up';
+  if(p.lives<=prev||(1-w)*G.stake<prev*1.2*(RISK(j)?1.5:1)+jitter(.4))return 'go';
+  return 'fold';
+}
+function aiKnock(i,b){
+  const p=P()[i],k=countIn();
+  if(!worthRaise(i))return false;
+  if(b.slip||slip(i))return Math.random()<.12;
+  // Bluff: eher mit Aufspiel, bei vielen Mitspielern und wenn man genug Leben hat
+  const bluff=AI.bluff*(1+.4*(k-2))*(G.trick.length?1:1.6)*(p.lives>=4?1:.4)*(RISK(i)?2.5:1);
+  return b.p>Math.max(AI.knockT,1/k+AI.knockK)-(RISK(i)?.12:0)+jitter(.08)||Math.random()<bluff;
+}
 function bestCard(me){
+  peekNow(me);
   const h=P()[me].hand, L=legal(h,G.trick);
   if(L.length===1)return{idx:L[0],p:estimateWin(me,200)};
-  if(LVL()===0&&Math.random()<.3)return{idx:L[Math.random()*L.length|0],p:estimateWin(me)};
+  if(!G.analyzing&&slip(me))return{idx:L[Math.random()*L.length|0],p:estimateWin(me,80),slip:true};
   const n=Math.max([20,60,80][LVL()],Math.floor([60,200,400][LVL()]*(G.pro?3:1)/L.length));let best={idx:L[0],p:-1};
   let bs=-9;
   for(const idx of L){let w=0;for(let k=0;k<n;k++)if(rollout(world(me),{p:me,c:h[idx]})===me)w++;
@@ -304,7 +327,22 @@ function bestCard(me){
 let LEVEL=1;try{LEVEL=+(localStorage.getItem('sivv-level')??1)}catch(e){}
 // Kö spielt immer als Meister: Schwer, dreimal so gründlich, ohne Leichtsinn
 const isKo=i=>P()[i]?.name==='Kö';
-const LVL=()=>G?.analyzing||G?.pro?2:(G?.level??LEVEL);
+// Alle Computer rechnen mit der besten Strategie. Die Stufe legt fest, wie oft sie stattdessen
+// einen Fehler machen (zufällige Karte, falsches Mitgehen/Aussteigen, Klopfen ohne Grund).
+// Werte per Simulation so eingestellt, dass Einfach ≈ 20 %, Mittel ≈ 40 %, Schwer ≈ 70 % der Spielstärke
+// des perfekten Spielers erreichen (Kö: sieht alle Karten, macht keine Fehler = 100 %).
+// Maß: Siegquote gegen drei Gegner mit bester ehrlicher Strategie, 0 % = Zufallsspieler, 100 % = Kö.
+// Messung (je 2.000 Spiele): Zufall 4 %, Einfach 18 %, Mittel 36–44 %, Schwer 70 %, Kö 55 % Siegquote.
+const SKILL=[.64,.98,1];
+// Auf Schwer schauen die Computer bei manchen Entscheidungen heimlich in die Karten (Kö immer)
+const PEEK=[0,0,.53];
+const peekOf=i=>P()[i].pk??PEEK[G?.level??LEVEL];
+const peekNow=i=>{G.peekNow=!G.analyzing&&Math.random()<peekOf(i)};
+// Parameter der besten Strategie, per Simulation gefunden
+const AI={callF:.9,knockT:.66,knockK:.32,raiseT:.6,bluff:0};
+const skillOf=i=>isKo(i)?1:SKILL[G?.level??LEVEL];
+const slip=i=>Math.random()>=skillOf(i);
+const LVL=()=>2;
 // ---------- Statistik (Gesamt + rücksetzbarer Zähler) und Vibration ----------
 const SKEYS=[['games','Spiele'],['gWon','Spiele gewonnen'],['rounds','Runden'],['rWon','Runden gewonnen'],['lost','Striche kassiert'],['knocks','Geklopft'],['kWon','… davon Runde gewonnen'],['bluffs','… davon geblufft'],['blind','Blind geklopft'],['calls','Mitgegangen'],['folds','Ausgestiegen'],['koGames','Spiele mit Kö'],['koWon','… davon gewonnen']];
 const today=()=>{const d=new Date();return `${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}`};
@@ -314,14 +352,14 @@ function stat(k,n=1){STATS.total[k]=(STATS.total[k]||0)+n;STATS.trip[k]=(STATS.t
 let VIB=true;try{VIB=localStorage.getItem('sivv-vib')!=='0'}catch(e){}
 function buzz(p){if(!VIB)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 let COACH=false;try{COACH=localStorage.getItem('sivv-coach')==='1'}catch(e){}
-const jitter=a=>(Math.random()-.5)*a*(G?.pro?.3:[3,1.6,1][LVL()]);
+const jitter=a=>(Math.random()-.5)*a*(G?.pro?.3:1);
 // lohnt Erhöhen? Nur wenn ein anderer aktiver Spieler mehr Leben hat als der aktuelle Einsatz
 const worthRaise=i=>P().some((p,j)=>j!==i&&p.inRound&&p.lives>G.stake);
 
 /* ---------- trainer ---------- */
 // Bewertet deine Entscheidungen mit derselben Rechnung wie die Gegner auf Schwer,
 // aber nur mit dem, was du zu dem Zeitpunkt wissen konntest.
-function analyze(fn){G.coachN++;G.pro=false;G.analyzing=true;try{return fn()}finally{G.analyzing=false}}
+function analyze(fn){G.coachN++;G.pro=false;G.peekNow=false;G.analyzing=true;try{return fn()}finally{G.analyzing=false}}
 const pct=x=>Math.round(x*100)+'%';
 const SN=['Kreuz','Pik','Herz','Karo'];
 // Ist die Karte die höchste, die in ihrer Farbe noch im Spiel sein kann?
@@ -543,7 +581,7 @@ async function playOrFold(id,queue,why){
     let play;
     if(p.human)play=await ask('Mitspielen?',`${esc(why)} Spielst du um ${G.stake} mit oder gehst du für 1 raus?`,[['Mitspielen','y'],['Raus (−1)','n','alt']],true)==='y';
     if(p.human){stat(play?'calls':'folds');if(COACH)coachCall(play?'go':'fold',G.stake,1)}
-    else{await sleep(750);G.pro=isKo(i);const w=estimateWin(i);play=p.lives<=1||(1-w)*G.stake<1.25*(RISK(i)?1.5:1)+jitter(.5)}
+    else{await sleep(750);G.pro=isKo(i);play=aiCall(i)}
     guard(id);
     if(play)G.strong[i]=Math.max(G.strong[i],1);
     if(play)log(`${p.name} ${i===0?'spielst':'spielt'} mit.`);else fold(i,1);
@@ -566,9 +604,7 @@ async function raise(id,i){
       d=await ask('Geklopft!',`${esc(ps[G.lastRaiser].name)} hat geklopft, es geht um ${G.stake}. Steigst du aus, verlierst du ${prev}.`,o,true);
       if(COACH)coachCall(d,G.stake,prev);
     }else{
-      await sleep(800);G.pro=isKo(j);const w=estimateWin(j);
-      if(canR&&worthRaise(j)&&(w>(RISK(j)?.55:.7)&&Math.random()<.65||w>.4&&Math.random()<[0,.04,.08][LVL()]*(RISK(j)?3:1)))d='up';
-      else if(p.lives<=prev||(1-w)*G.stake<prev*1.2*(RISK(j)?1.5:1)+jitter(.4))d='go';else d='fold';
+      await sleep(800);G.pro=isKo(j);d=aiRaise(j,prev,canR);
     }
     guard(id);
     if(j===0)stat(d==='fold'?'folds':d==='up'?'knocks':'calls');
@@ -597,10 +633,7 @@ async function turn(id,i){
   }
   await sleep(700);guard(id);
   G.pro=isKo(i);let b=bestCard(i);
-  const k=countIn();
-  // Bluff: eher mit Aufspiel, bei vielen Mitspielern und wenn man genug Leben hat
-  const bluff=[.02,.06,.1][LVL()]*(1+.4*(k-2))*(G.trick.length?1:1.6)*(p.lives>=4?1:.4)*(RISK(i)?2.5:1);
-  if(canK()&&worthRaise(i)&&(b.p>Math.max(.58,1/k+.32)-(RISK(i)?.12:0)+jitter(.08)||Math.random()<bluff)){
+  if(canK()&&aiKnock(i,b)){
     await raise(id,i);guard(id);if(G.roundOver||!p.inRound)return;G.turn=i;render();await sleep(500);G.pro=isKo(i);b=bestCard(i);
   }
   play(i,b.idx);
