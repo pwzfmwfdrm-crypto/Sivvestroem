@@ -379,7 +379,11 @@ function coachWhy(t,h,mi,bi,M,B){
   }
   // 3. Aufspiel im letzten Stich
   if(t<=2&&B.lead-M.lead>=.12)o.push(`Mit ${cs(bc)} hättest du im letzten Stich in etwa ${pct(B.lead)} der Fälle selbst ausgespielt, mit ${cs(mc)} nur in ${pct(M.lead)}. Wer ausspielt, bestimmt die Farbe, und die anderen müssen bedienen.`);
-  else if(t===2&&M.lead-B.lead>=.12)o.push(`Mit ${cs(mc)} hattest du zwar öfter das Aufspiel für den letzten Stich, aber die Karte, die dir dafür blieb, war zu schwach.`);
+  else if(M.lead-B.lead>=.12&&restB.length){
+    // Aufspiel abgeben kann besser sein: wichtiger ist, welche Karte man für den letzten Stich behält
+    const kB=strongest(restB,playedB),top=isTop(kB,restB,playedB);
+    o.push(`Hier ist es klüger, das Aufspiel abzugeben: Mit ${cs(bc)} spielst du im letzten Stich nur in etwa ${pct(B.lead)} der Fälle selbst aus statt in ${pct(M.lead)}, behältst dafür aber ${cs(kB)}. Im letzten Stich gewinnt die höchste Karte der ausgespielten Farbe${top?`, und ${cs(kB)} ist die höchste ${SN[kB.s]}-Karte, die noch im Spiel ist`:''}. Damit kannst du auch gewinnen, wenn ein anderer ausspielt, denn wer ${SN[kB.s]} ausspielt oder bedienen muss, kommt an ihr nicht vorbei. Den Stich davor zu holen bringt dagegen nichts.`);
+  }
   if(!o.length)o.push(bc.r<mc.r?'Hohe Karten hebt man lieber für den letzten Stich auf, nur der zählt.':'Hier war die höhere Karte besser, damit du den Stich holst und danach selbst bestimmst, was ausgespielt wird.');
   return o.slice(0,3).join(' ');
 }
@@ -395,10 +399,10 @@ function coachCard(idx,canKnock){
   if(best.k!==idx&&best.r-mine.r>=.08){
     const bc=h[best.k],mc=h[idx];
     const why=' '+coachWhy(t,h,idx,best.k,mine,best);
-    G.coach.push({d:best.r-mine.r,txt:`<b>Stich ${t+1}:</b> Du hast ${cs(mc)} gelegt (Gewinnchance etwa ${pct(mine.r)}). Mit ${cs(bc)} wären es etwa ${pct(best.r)} gewesen.${why}`});
+    G.coach.push({d:best.r-mine.r,txt:`<b>Stich ${t+1}:</b> Du hast ${cs(mc)} gelegt (Gewinnchance danach etwa ${pct(mine.r)}). Besser wäre ${cs(bc)} gewesen (etwa ${pct(best.r)}), denn:${why}`});
   }
-  if(canKnock&&worthRaise(0)&&best.r>.62)
-    bet(best.r>.75?'bad':'ok',`<b>Nicht geklopft</b> (Stich ${t+1}, Gewinnchance etwa ${pct(best.r)}): Hier hättest du klopfen sollen, um den anderen mehr Striche zu verpassen oder sie rauszudrücken.`);
+  if(canKnock&&worthRaise(0)&&best.r>AI.knockT)
+    bet(best.r>.8?'bad':'ok',`<b>Nicht geklopft</b> (Stich ${t+1}, Gewinnchance etwa ${pct(best.r)}): Hier hättest du klopfen sollen. In den Simulationen lohnt sich Klopfen ab etwa ${pct(AI.knockT)} Gewinnchance: Die anderen zahlen mehr oder steigen aus und kassieren trotzdem Striche.`);
 }
 // Setz-Entscheidungen bewerten: gut / vertretbar / eher schlecht
 const num=x=>x.toFixed(1).replace('.',',');
@@ -407,27 +411,29 @@ function coachKnock(){
   const p=analyze(()=>estimateWin(0,1500)),k=countIn()-1,lead=!G.trick.length,ns=G.stake+1;
   const t=`<b>Klopfen auf ${ns}</b> (Stich ${G.trickNo+1}, Gewinnchance etwa ${pct(p)}):`;
   if(!worthRaise(0))bet('bad',`${t} Das bringt nichts, keiner im Spiel verträgt mehr Striche als den bisherigen Einsatz. Du riskierst nur selbst mehr.`);
-  else if(p>=.5)bet('good',`${t} Mit so einem Blatt genau richtig, die anderen zahlen mehr oder steigen aus.`);
-  else if(p>=.3)bet('ok',`${t} Kann man machen. Wer mitgeht, macht es aber teuer für dich.`);
-  else if(lead&&k>=2&&P()[0].lives>=4)bet('ok',`${t} Als Bluff vertretbar: Du hast das Aufspiel, und bei ${k} Gegnern steigt oft jemand aus.`);
-  else bet('bad',`${t} Mit so schwachen Karten ist das riskant. ${lead?'':'Ohne Aufspiel '}${k<2?'gegen nur einen Gegner ':''}lohnt sich ein Bluff selten.`);
+  else if(p>=AI.knockT)bet('good',`${t} Genau richtig. In den Simulationen lohnt sich Klopfen ab etwa ${pct(AI.knockT)} Gewinnchance, die anderen zahlen mehr oder steigen aus.`);
+  else if(p>=.5)bet('ok',`${t} Knapp. Am meisten bringt Klopfen laut Simulation erst ab etwa ${pct(AI.knockT)} Gewinnchance, darunter gehen die anderen zu oft mit und es wird teuer für dich.`);
+  else bet('bad',`${t} Das war eher ein Bluff. In 10.000 simulierten Spielen haben Bluffs auf Dauer mehr Striche gekostet als gebracht${lead&&k>=2?', auch mit Aufspiel und mehreren Gegnern':''}. Klopfe lieber nur mit wirklich guten Karten.`);
 }
-function coachCall(d,stake,cost){
+function coachCall(d,stake,cost,kind){
   const lv=P()[0].lives,p=analyze(()=>estimateWin(0,1500));
   const lose=(1-p)*Math.min(stake,lv),fc=Math.min(cost,lv);
   const nm={go:'Mitgehen',fold:'Aussteigen',up:`Erhöhen auf ${stake+1}`}[d];
   const t=`<b>${nm}</b> (es ging um ${stake}, Gewinnchance etwa ${pct(p)}):`;
   if(lv<=cost){bet(d==='fold'?'bad':'good',d==='fold'?`${t} Aussteigen hätte dich genauso aus dem Spiel geworfen. Mitspielen war die einzige Chance.`:`${t} Richtig, Aussteigen hätte dich sowieso aus dem Spiel geworfen.`);return}
-  const cmp=`Im Schnitt ${num(lose)} Striche beim Mitgehen, sicher ${fc} beim Aussteigen.`;
   if(d==='up'){
     if(!worthRaise(0))bet('bad',`${t} Erhöhen bringt nichts, keiner im Spiel verträgt mehr Striche als den Einsatz.`);
-    else if(p>=.55)bet('good',`${t} Stark, mit so einer Chance holst du mehr raus.`);
-    else if(p>=.4)bet('ok',`${t} Mutig, aber vertretbar.`);
-    else bet('bad',`${t} Zu riskant: Mit so einer Chance verlierst du im Schnitt mehr, als du gewinnst.`);
+    else if(p>=AI.raiseT)bet('good',`${t} Stark. Laut Simulation lohnt sich Erhöhen ab etwa ${pct(AI.raiseT)} Gewinnchance.`);
+    else if(p>=AI.raiseT-.15)bet('ok',`${t} Mutig. Am meisten bringt Erhöhen laut Simulation erst ab etwa ${pct(AI.raiseT)} Gewinnchance.`);
+    else bet('bad',`${t} Zu riskant: Erhöhen lohnt sich laut Simulation erst ab etwa ${pct(AI.raiseT)} Gewinnchance. Darunter verlierst du im Schnitt mehr, als du gewinnst.`);
     return;
   }
-  const diff=d==='go'?fc-lose:lose-fc;
-  bet(diff>.3?'good':diff>-.3?'ok':'bad',`${t} ${cmp}`);
+  // Faustregel aus den Simulationen: mitgehen, solange der erwartete Verlust unter der Schwelle liegt
+  const thr=kind==='call'?AI.callF:fc*1.2;
+  const goBetter=lose<thr,right=(d==='go')===goBetter,close=Math.abs(lose-thr)<.25;
+  const rule=`Faustregel aus den Simulationen: Mitgehen lohnt sich, solange du dabei im Schnitt weniger als ${num(thr)} Striche verlierst. Hier waren es ${num(lose)}${d==='fold'?`, Aussteigen kostete sicher ${fc}`:''}.`;
+  const tip=right?(d==='go'?' Also richtig mitgegangen.':' Also richtig ausgestiegen.'):(d==='go'?' Aussteigen wäre besser gewesen.':' Mitgehen wäre besser gewesen.');
+  bet(right?'good':close?'ok':'bad',`${t} ${rule}${tip}`);
 }
 // Blick auf die ganze Runde: Verlauf der Gewinnchance, Reihenfolge der Karten, Wendepunkt
 function coachRound(){
@@ -577,7 +583,7 @@ async function playOrFold(id,queue,why){
     let play;
     if(p.human)odds();
     if(p.human)play=await ask('Mitspielen?',`${esc(why)} Spielst du um ${G.stake} mit oder gehst du für 1 raus?`,[['Mitspielen','y'],['Raus (−1)','n','alt']],true)==='y';
-    if(p.human){stat(play?'calls':'folds');if(COACH)coachCall(play?'go':'fold',G.stake,1)}
+    if(p.human){stat(play?'calls':'folds');if(COACH)coachCall(play?'go':'fold',G.stake,1,'call')}
     else{await sleep(750);G.pro=isKo(i);play=aiCall(i)}
     guard(id);
     if(play)G.strong[i]=Math.max(G.strong[i],1);
@@ -599,7 +605,7 @@ async function raise(id,i){
     if(p.human){
       const o=[['Mitgehen','go']];if(canR)o.push([`Erhöhen auf ${G.stake+1}`,'up','warn']);o.push([`Raus (−${prev})`,'fold','alt']);
       odds();d=await ask('Geklopft!',`${esc(ps[G.lastRaiser].name)} hat geklopft, es geht um ${G.stake}. Steigst du aus, verlierst du ${prev}.`,o,true);
-      if(COACH)coachCall(d,G.stake,prev);
+      if(COACH)coachCall(d,G.stake,prev,'raise');
     }else{
       await sleep(800);G.pro=isKo(j);d=aiRaise(j,prev,canR);
     }
