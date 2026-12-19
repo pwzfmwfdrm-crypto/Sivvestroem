@@ -176,7 +176,8 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <ul>
     <li>Einer eröffnet den Tisch und startet das Spiel, sobald alle da sind (2 bis 8 Spieler).</li>
     <li>Jeder sieht nur seine eigenen Karten. Züge erscheinen bei allen nach etwa einer Sekunde.</li>
-    <li>Ist jemand weg, kann der Gastgeber nach 40 Sekunden für ihn ziehen lassen.</li>
+    <li>Ist jemand weg, kann der Gastgeber nach 30 Sekunden ohne Zug für ihn ziehen lassen.</li>
+    <li>Wer den Tisch während einer Partie verlässt, bekommt sofort 7 Striche und ist raus.</li>
     <li>Kein Konto nötig: einfach den Link öffnen, Namen eintragen, los.</li>
   </ul>
   <div class="btns"><button id="rulesOk">Verstanden</button></div>
@@ -196,7 +197,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 /* ================= regeln (reine funktionen auf dem spielstand S) ================= */
 // Version des Spielcodes: ältere Seiten dürfen keine Züge mehr machen, sie laden neu
-const APP_V=5;
+const APP_V=6;
 const N=S=>S.players.length;
 const nm=(S,i)=>S.players[i].name;
 function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
@@ -311,6 +312,27 @@ const A={
     if(S.phase!=='play'||S.turn!==i||!legal(S.hands[i],S.trick).includes(idx))return false;
     const c=S.hands[i].splice(idx,1)[0];S.trick.push({p:i,c});if(!S.laid)S.laid=S.players.map(()=>[]);S.laid[i].push({c,t:S.trickNo});continuePlay(S);return true;
   },
+  // Wer den Tisch verlässt, bekommt sofort 7 Striche und ist raus
+  leave(S,i){
+    const p=S.players[i];
+    if(S.phase==='over'||!p||p.left)return false;
+    const wasIn=S.inR[i];
+    p.lives=0;p.left=true;S.inR[i]=false;S.status[i]='raus';S.hands[i]=[];
+    log(S,`${p.name} hat den Tisch verlassen.`);
+    const mine=S.turn===i;
+    S.queue=(S.queue||[]).filter((j,k)=>j!==i||(k===0&&mine));
+    if(mine){
+      if(S.phase==='blind'){S.queue.shift();if(S.queue.length)S.turn=S.queue[0];else afterBlind(S)}
+      else if(S.phase==='decide'){S.queue.shift();advanceDecide(S)}
+      else if(S.phase==='raise'){S.queue.shift();advanceRaise(S)}
+      else continuePlay(S);
+    }else if(wasIn&&countIn(S)<=1){
+      if(S.phase==='play')continuePlay(S);
+      else if(S.phase==='decide')advanceDecide(S);
+      else if(S.phase==='raise')advanceRaise(S);
+    }
+    return true;
+  },
   auto(S,i){
     if(S.turn!==i)return false;
     if(S.phase==='blind')return A.blind(S,i,false);
@@ -395,6 +417,7 @@ function openTable(c){
   unsubT=DB.on(tp(),d=>{
     clearTimeout(loadTimer);
     if(!d){closeTable();setStartMsg('Diesen Tisch gibt es nicht mehr.');return}
+    if(d.closed){closeTable();setStartMsg('Die Partie ist beendet.');return}
     let game=null;try{game=d.game?JSON.parse(d.game):null}catch(e){}
     seatDocs=Object.entries(d.seats||{}).map(([uid,s])=>({uid,...s})).sort((a,b)=>(a.at||0)-(b.at||0));
     T={host:d.host,started:!!d.started,game};
@@ -428,6 +451,7 @@ async function joinTable(){
   try{
     const d=await DB.get('tables/'+c);
     if(!d){setStartMsg('Diesen Tisch gibt es nicht. Code richtig?');$('btnJoin').disabled=false;return}
+    if(d.closed){setStartMsg('Die Partie ist beendet.');$('btnJoin').disabled=false;return}
     const seats=d.seats||{};
     if(!seats[me])await DB.set('tables/'+c+'/seats/'+me,{name,at:Date.now()});
     let inGame=false;try{inGame=!!d.game&&JSON.parse(d.game).players.some(p=>p.uid===me)}catch(e){}
@@ -436,8 +460,26 @@ async function joinTable(){
   }catch(e){setStartMsg(writeErr(e))}
   $('btnJoin').disabled=false;
 }
-async function leaveTable(){
-  if(code&&T){try{await DB.remove(tp()+'/seats/'+me)}catch(e){}}
+let confirmLeave=false;
+async function leaveTable(confirmed){
+  const S=T&&T.game,my=mySeat();
+  const playing=!!(T&&T.started&&S&&my>=0&&S.phase!=='over'&&!S.players[my].left&&S.players[my].lives>0);
+  if(playing&&confirmed!==true){confirmLeave=true;sheetKey='';render();return}
+  confirmLeave=false;
+  if(!code||!T){closeTable();return}
+  try{
+    if(playing)await DB.tx(tp()+'/game',cur=>{
+      if(cur===null||cur===undefined)return cur;
+      let G;try{G=JSON.parse(cur)}catch(e){return}
+      const i=G.players.findIndex(p=>p.uid===me);
+      if(i<0||!A.leave(G,i))return;
+      G.seq=(G.seq||0)+1;G.at=Date.now();G.v=Math.max(G.v||0,APP_V);return JSON.stringify(G);
+    });
+    await DB.remove(tp()+'/seats/'+me);
+    const rest=await DB.get(tp()+'/seats');
+    if(!rest||!Object.keys(rest).length)await DB.set(tp()+'/closed',true);
+    else if(T.host===me){const next=Object.entries(rest).sort((a,b)=>(a[1].at||0)-(b[1].at||0))[0][0];await DB.set(tp()+'/host',next)}
+  }catch(e){}
   closeTable();
 }
 async function startGame(){
@@ -584,7 +626,8 @@ function knockFx(i){
 function chips(S,i){
   const p=S.players[i],o=[];
   if(i===S.dealer)o.push('<span class="chip">Geber</span>');
-  if(p.lives<=0)o.push('<span class="chip r">ausgeschieden</span>');
+  if(p.left)o.push('<span class="chip r">verlassen</span>');
+  else if(p.lives<=0)o.push('<span class="chip r">ausgeschieden</span>');
   else if(S.status[i]==='raus')o.push('<span class="chip r">raus</span>');
   else if(S.status[i]==='bimmelt')o.push('<span class="chip b">bimmelt</span>');
   else if(S.status[i]==='blind')o.push('<span class="chip b">blind</span>');
@@ -608,7 +651,7 @@ function render(){
     return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div>${laidHTML(S,i)}</div>`}).join('');
   $('stake').innerHTML=`Es geht um <em>${S.stake}</em>`;
   const holding=S.hold!==undefined&&S.hold>=0;
-  $('trickinfo').textContent=S.phase==='over'?'':holding?`${ps[S.trickWin].name} holt Stich ${S.hold+1}`:(S.trickNo<3?`Stich ${S.trickNo+1} von 4 · nur der letzte zählt`:'Letzter Stich – der zählt!');
+  $('trickinfo').textContent=S.phase==='over'?'':holding?`${ps[S.trickWin].name} holt Stich ${S.hold+1}`:`Stich ${S.trickNo+1}`;
   renderTrick(S,S.phase==='over'?[]:S.trick,holding?S.trickWin:-1);
   $('log').innerHTML=S.log.map(l=>`<div>${esc(l)}</div>`).join('');
 
@@ -650,13 +693,21 @@ function renderLobby(){
 }
 function renderAuto(){
   const S=T&&T.game,b=$('auto');
-  if(!S||!isHost()||S.turn<0||S.turn===mySeat()||S.phase==='over'||Date.now()-(S.at||0)<40000){b.hidden=true;return}
+  if(!S||!isHost()||S.turn<0||S.turn===mySeat()||S.phase==='over'||Date.now()-(S.at||0)<30000){b.hidden=true;return}
   b.hidden=false;b.textContent=`${S.players[S.turn].name} ist nicht da? Automatisch ziehen lassen`;
 }
 setInterval(renderAuto,5000);
 
 let sheetKey='';
 function renderSheet(S,my){
+  // 0. verlassen bestätigen
+  if(confirmLeave){
+    if(sheetKey==='leave'&&!$('ask').hidden)return;sheetKey='leave';
+    $('askT').textContent='Tisch verlassen?';
+    $('askP').innerHTML='<p>Die Partie läuft noch. Wenn du gehst, bekommst du sofort 7 Striche und bist raus.</p>';
+    $('askB').innerHTML='<button data-v="leaveok" class="warn">Verlassen</button><button data-v="stay" class="alt">Weiterspielen</button>';
+    $('ask').hidden=false;return;
+  }
   // 1. rundenergebnis
   if(S.summary&&S.summary.n>seenSummary){
     const m=S.summary,key='sum'+m.n;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
@@ -674,7 +725,7 @@ function renderSheet(S,my){
     const key='over'+S.seq;if(sheetKey===key&&!$('ask').hidden)return;sheetKey=key;
     const w=S.players[S.winner];
     $('askT').textContent=S.winner===my?'Gewonnen!':'Spiel vorbei';
-    $('askP').innerHTML=`<p>${S.winner===my?'Du bist als Einziger übrig geblieben. Glückwunsch!':esc((w?w.name:'?')+' ist als Letzter übrig und gewinnt.')}</p>${isHost()?(seatDocs.some(s=>!S.players.some(p=>p.uid===s.uid))?'<p class="note">Bei der neuen Partie spielen alle mit, die jetzt am Tisch sitzen, auch die Neuen.</p>':''):`<p class="note">Der Gastgeber kann eine neue Partie starten.${my<0?' Dann bist du dabei.':''}</p>`}`;
+    $('askP').innerHTML=`<p>${S.winner===my?'Du bist als Einziger übrig geblieben. Glückwunsch!':(w?esc(w.name+' ist als Letzter übrig und gewinnt.'):'Alle anderen haben den Tisch verlassen.')}</p>${isHost()?(seatDocs.some(s=>!S.players.some(p=>p.uid===s.uid))?'<p class="note">Bei der neuen Partie spielen alle mit, die jetzt am Tisch sitzen, auch die Neuen.</p>':''):`<p class="note">Der Gastgeber kann eine neue Partie starten.${my<0?' Dann bist du dabei.':''}</p>`}`;
     $('askB').innerHTML=(isHost()?'<button data-v="rematch">Neue Partie</button>':'')+'<button data-v="leave" class="alt">Tisch verlassen</button>';
     $('ask').hidden=false;return;
   }
@@ -707,7 +758,9 @@ $('askB').addEventListener('click',e=>{
   if(v==='sum'){seenSummary=S.summary.n;store.set('sv-seen-'+code,String(seenSummary));sheetKey='';render();return}
   if(v==='rematch'){rematch();return}
   if(v==='late'){lateInfo=false;sheetKey='';render();return}
-  if(v==='leave'){leaveTable();return}
+  if(v==='leave'){leaveTable(true);return}
+  if(v==='leaveok'){leaveTable(true);return}
+  if(v==='stay'){confirmLeave=false;sheetKey='';render();return}
   const [k,a]=v.split(':');$('ask').hidden=true;sheetKey='';
   if(k==='blind')act('blind',my,a==='y');
   else if(k==='decide')act('decide',my,a==='y');
@@ -729,8 +782,8 @@ $('btnShare').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(url);b.textContent='Link kopiert!'}catch(e){b.textContent=url}
   setTimeout(()=>b.textContent='Einladungslink teilen',2500);
 });
-$('btnLobbyLeave').addEventListener('click',leaveTable);
-$('btnLeave').addEventListener('click',leaveTable);
+$('btnLobbyLeave').addEventListener('click',()=>leaveTable(true));
+$('btnLeave').addEventListener('click',()=>leaveTable(false));
 $('btnRules').addEventListener('click',()=>$('rules').hidden=false);
 $('rulesOk').addEventListener('click',()=>$('rules').hidden=true);
 
