@@ -734,6 +734,7 @@ function knockFx(i){
     [{transform:T(.2,-25),opacity:0},{transform:T(1.18,6),opacity:1,offset:.16},{transform:T(.95,-5),offset:.28},{transform:T(1.06,4),offset:.4},{transform:T(1,0),opacity:1,offset:.8},{transform:T(.85,0),opacity:0}];
   el.animate(kf,{duration:1200,easing:'ease-out',fill:'forwards'}).finished.then(()=>el.remove(),()=>el.remove());
 }
+let lastHand=null;
 function render(){
   if(!G)return;
   const ps=P();
@@ -749,11 +750,13 @@ function render(){
   $('me').className=G.turn===0?'turn':'';
   $('meinfo').innerHTML=`<div class="nm" style="font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Du ${chips(0)}</div>${livesHTML(me.lives)}${laidHTML(0)}`;
   const H=G.human;
-  $('hand').innerHTML=me.hand.map((c,i)=>{
+  const hh=me.hand.map((c,i)=>{
     if(G.hideHuman)return '<div class="card back"></div>';
     const ok=H&&H.legal.includes(i);
     return cardHTML(c,H?(ok?'play':'dim'):'',ok?`data-i="${i}" tabindex="0" role="button" aria-label="${cs(c)} spielen"`:'');
   }).join('');
+  // Hand nur neu zeichnen, wenn sie sich geändert hat, sonst blinken die Karten bei jeder Meldung
+  if(hh!==lastHand){$('hand').innerHTML=hh;lastHand=hh}
   const kb=$('knock');kb.hidden=!(H&&H.canKnock);kb.textContent=`Klopfen auf ${G.stake+1}`;
 }
 
