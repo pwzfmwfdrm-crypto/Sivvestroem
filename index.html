@@ -110,6 +110,18 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 .mini .card{width:48px;height:70px;border-radius:7px}.mini .card .tl{font-size:13px}.mini .card .tl span{font-size:12px}.mini .card .mid{font-size:26px}
 .mini .slot{color:#5a5244;font-size:12px}
 .mini .slot.win .card{box-shadow:0 0 0 3px var(--acc)}
+/* Stich: jede Karte liegt vor dem Platz dessen, der sie gelegt hat */
+#table{position:relative;width:100%;max-width:520px;--tw:clamp(46px,calc((100vw - 24px)/5.4),68px);height:calc(var(--tw)*2.88 + 34px);flex:none}
+#app:has(#opps>:nth-child(4)) #table,body:has(#opps>:nth-child(4)) #table{height:calc(var(--tw)*3.5 + 34px)}
+#table>#trick{position:absolute;inset:0;display:block;height:auto;min-height:0}
+#trick .slot{position:absolute;left:50%;top:50%;display:block;transform:translate(-50%,-50%) rotate(var(--r,0deg))}
+#trick .card{width:var(--tw);height:calc(var(--tw)*1.44)}
+#trick .card .mid{font-size:calc(var(--tw)*.58)}
+#trick .slot>span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:#6cc6ff;color:#062033;border-radius:99px;padding:1px 7px;font:700 11px/1.4 system-ui,sans-serif;white-space:nowrap;min-height:0;z-index:1}
+#trick .slot>span:empty{display:none}
+#trick .slot>span b{color:inherit;font-weight:700}
+#table>#stake{position:absolute;left:2px;bottom:2px;font-size:16px;padding:5px 12px}
+#table>#trickinfo{position:absolute;right:2px;bottom:6px;height:auto;max-width:32%;text-align:right;line-height:1.25}
 </style>
 </head>
 <body>
@@ -120,9 +132,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 </header>
 <div id="opps"></div>
 <section id="center">
-  <div id="stake">Es geht um <em>1</em></div>
-  <div id="trickinfo"></div>
-  <div id="trick"></div>
+  <div id="table"><div id="trick"></div><div id="stake">Es geht um <em>1</em></div><div id="trickinfo"></div></div>
   <div id="log"></div>
   <div id="wait"></div>
   <button id="auto" hidden></button>
@@ -624,20 +634,36 @@ function collect(rects){
   }
 }
 // Stichkarten nur ergänzen statt neu zeichnen, damit laufende Animationen nicht abbrechen
+// Stichkarte vor den Platz des Spielers legen: unter die Kachel des Gegners, deine unten in die Mitte
+function placeSlot(box,el,p,isMe,c){
+  const card=el.querySelector('.card'),seat=seatEl(p);if(!card)return;
+  const W=box.clientWidth,H=box.clientHeight,tw=card.offsetWidth,ch=card.offsetHeight,yt=ch/2+4;
+  let x=W/2,y=H-ch/2-4;
+  if(!isMe&&seat){
+    const b=box.getBoundingClientRect(),s=seat.getBoundingClientRect(),sc=b.width?W/b.width:1;
+    const tops=[...new Set([...$('opps').children].map(e=>Math.round(e.getBoundingClientRect().top)))].sort((u,v)=>u-v);
+    const row=Math.max(0,tops.indexOf(Math.round(s.top)));
+    x=Math.min(W-tw/2-4,Math.max(tw/2+4,(s.left+s.width/2-b.left)*sc));
+    if(row)x=Math.min(W-tw/2-4,x+tw*.28);
+    y=yt+row*ch*.45+Math.abs(x-W/2)/(W/2||1)*ch*.22;el.style.zIndex=row+1;
+  }else el.style.zIndex=isMe?5:1;
+  el.style.left=x+'px';el.style.top=y+'px';el.style.setProperty('--r',(((c.s*8+c.r)*37+p*11)%9-4)*1.5+'deg');
+}
 function renderTrick(S,cards,win){
-  const box=$('trick'),ps=S.players;
+  const box=$('trick'),ps=S.players,my=mySeat();
   const keys=cards.map(t=>cs(t.c)),have=[...box.children].map(e=>e.dataset.k);
   if(have.length>keys.length||have.some((k,i)=>k!==keys[i]))box.innerHTML='';
   cards.forEach((t,k)=>{
     let el=box.children[k];
     if(!el){
-      const w=document.createElement('div');w.innerHTML=`<div class="slot" data-k="${keys[k]}" data-p="${t.p}">${cardHTML(t.c,'','data-k="'+keys[k]+'"')}<span></span></div>`;el=w.firstElementChild;box.appendChild(el);
-      el.querySelector(':scope>span').textContent=ps[t.p].name;
+      const w=document.createElement('div');w.innerHTML=`<div class="slot" data-k="${keys[k]}" data-p="${t.p}">${cardHTML(t.c,'','data-k="'+keys[k]+'"')}</div>`;el=w.firstElementChild;box.appendChild(el);
       if(k===0){const l=document.createElement('span');l.className='led-l';l.textContent='aufgespielt';el.appendChild(l)}
+      placeSlot(box,el,t.p,t.p===my,t.c);
       flyIn(el.querySelector('.card'),srcRect(t.p));
     }
     const cls=`slot ${k===0?'led':''} ${win===t.p?'win':''} ${!S.inR[t.p]?'dead':''}`;
     if(el.className!==cls)el.className=cls;
+    placeSlot(box,el,t.p,t.p===my,t.c);
   });
 }
 // Comic-Klopfen über dem Platz des Spielers

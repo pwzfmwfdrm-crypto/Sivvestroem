@@ -88,14 +88,24 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 .card .mid{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;padding-top:10px}
 .card.back{background:repeating-linear-gradient(45deg,#8e1b26 0 6px,#b52a36 6px 12px);border:3px solid #fffdf6}
 @keyframes pop{from{transform:translateY(8px) scale(.94);opacity:0}}
+/* Stich: jede Karte liegt vor dem Platz dessen, der sie gelegt hat */
+#table{position:relative;width:100%;max-width:520px;--tw:clamp(46px,calc((100vw - 24px)/5.4),68px);height:calc(var(--tw)*2.88 + 34px);flex:none}
+#app:has(#opps>:nth-child(4)) #table,body:has(#opps>:nth-child(4)) #table{height:calc(var(--tw)*3.5 + 34px)}
+#table>#trick{position:absolute;inset:0;display:block;height:auto;min-height:0}
+#trick .slot{position:absolute;left:50%;top:50%;display:block;transform:translate(-50%,-50%) rotate(var(--r,0deg))}
+#trick .card{width:var(--tw);height:calc(var(--tw)*1.44)}
+#trick .card .mid{font-size:calc(var(--tw)*.58)}
+#trick .slot>span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:#6cc6ff;color:#062033;border-radius:99px;padding:1px 7px;font:700 11px/1.4 system-ui,sans-serif;white-space:nowrap;min-height:0;z-index:1}
+#trick .slot>span:empty{display:none}
+#trick .slot>span b{color:inherit;font-weight:700}
+#table>#stake{position:absolute;left:2px;bottom:2px;font-size:16px;padding:5px 12px}
+#table>#trickinfo{position:absolute;right:2px;bottom:6px;height:auto;max-width:32%;text-align:right;line-height:1.25}
 #log{height:64px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:15px;color:var(--ink);max-width:100%}
 #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #log div:not(:last-child){color:var(--mute);font-size:13px}
 </style>
 <section id="center">
-  <div id="stake">Es geht um <em>1</em></div>
-  <div id="trickinfo"></div>
-  <div id="trick"></div>
+  <div id="table"><div id="trick"></div><div id="stake">Es geht um <em>1</em></div><div id="trickinfo"></div></div>
   <div id="log"></div>
 </section>
 
@@ -653,7 +663,7 @@ function fit(){
   Z=Math.min(1,innerHeight/need);
   a.style.zoom=Z;a.style.height=(innerHeight/Z)+'px';
   const n=G?N():4,w=Math.min(innerWidth/Z,760)-24;
-  $('trick').style.setProperty('--tw',Math.max(40,Math.min(68,Math.floor((w-(n-1)*8)/n)))+'px');
+  $('table').style.setProperty('--tw',Math.max(46,Math.min(68,Math.floor(Math.min(w,520)/5.4)))+'px');
 }
 addEventListener('resize',()=>fit());
 const seatEl=i=>i===0?$('me'):$('opps').children[i-1];
@@ -755,6 +765,21 @@ function laidHTML(i){
   return `<div class="laid">${L.map(x=>`<div class="mini ${x.c.s>=2?'red':''} ${G.trickWins[x.t]===i?'won':''} ${x.t===G.trickNo&&G.trickWins[x.t]===undefined?'now':''}" title="Stich ${x.t+1}"><small>${x.t+1}</small>${RANKS[x.c.r]}<span>${SUITS[x.c.s]}</span></div>`).join('')}</div>`;
 }
 // Stich-Karten nur ergänzen statt neu zeichnen, damit laufende Animationen nicht abbrechen
+// Stichkarte vor den Platz des Spielers legen: unter die Kachel des Gegners, deine unten in die Mitte
+function placeSlot(box,el,p,isMe,c){
+  const card=el.querySelector('.card'),seat=seatEl(p);if(!card)return;
+  const W=box.clientWidth,H=box.clientHeight,tw=card.offsetWidth,ch=card.offsetHeight,yt=ch/2+4;
+  let x=W/2,y=H-ch/2-4;
+  if(!isMe&&seat){
+    const b=box.getBoundingClientRect(),s=seat.getBoundingClientRect(),sc=b.width?W/b.width:1;
+    const tops=[...new Set([...$('opps').children].map(e=>Math.round(e.getBoundingClientRect().top)))].sort((u,v)=>u-v);
+    const row=Math.max(0,tops.indexOf(Math.round(s.top)));
+    x=Math.min(W-tw/2-4,Math.max(tw/2+4,(s.left+s.width/2-b.left)*sc));
+    if(row)x=Math.min(W-tw/2-4,x+tw*.28);
+    y=yt+row*ch*.45+Math.abs(x-W/2)/(W/2||1)*ch*.22;el.style.zIndex=row+1;
+  }else el.style.zIndex=isMe?5:1;
+  el.style.left=x+'px';el.style.top=y+'px';el.style.setProperty('--r',(((c.s*8+c.r)*37+p*11)%9-4)*1.5+'deg');
+}
 function renderTrick(){
   const box=$('trick'),ps=P();
   if(box.children.length>G.trick.length)box.innerHTML='';
@@ -765,6 +790,7 @@ function renderTrick(){
     if(el.className!==cls)el.className=cls;
     const lb=k===0?'<b>aufgespielt</b>':'',sp=el.querySelector(':scope>span');
     if(sp.innerHTML!==lb)sp.innerHTML=lb;
+    placeSlot(box,el,t.p,t.p===0,t.c);
   });
 }
 // Comic-Klopfen über dem Platz des Spielers
