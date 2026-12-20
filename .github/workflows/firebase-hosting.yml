@@ -15,6 +15,19 @@ jobs:
       - name: Hinweis, solange der Schlüssel fehlt
         if: env.HAS_KEY != 'true'
         run: echo "Secret FIREBASE_SERVICE_ACCOUNT fehlt noch, Firebase-Deploy übersprungen."
+      - name: Site siwwestroem anlegen, falls es sie noch nicht gibt
+        if: env.HAS_KEY == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          if npx -y firebase-tools@latest hosting:sites:get siwwestroem --project sivvestroem; then
+            echo "Site gibt es schon."
+          else
+            npx -y firebase-tools@latest hosting:sites:create siwwestroem --project sivvestroem --non-interactive
+          fi
+          rm -f "$RUNNER_TEMP/sa.json"
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: env.HAS_KEY == 'true'
         with:

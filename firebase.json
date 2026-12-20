@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "sivvestroem",
+    "site": "siwwestroem",
     "public": ".",
     "cleanUrls": true,
     "ignore": ["firebase.json", ".firebaserc", "database.rules.json", "README.md", ".nojekyll", "**/.*", "**/node_modules/**"],
