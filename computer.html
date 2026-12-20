@@ -731,21 +731,19 @@ $('knock').addEventListener('click',()=>resolveHuman('knock'));
 /* ---------- darstellung ---------- */
 const cardHTML=(c,cls='',attr='')=>`<div class="card ${c.s>=2?'red':''} ${cls}" ${attr}><div class="tl">${RANKS[c.r]}<span>${SUITS[c.s]}</span></div><div class="mid">${SUITS[c.s]}</div></div>`;
 // Strichliste der verlorenen Leben: 4 Striche, der 5. quer durch
-function livesHTML(n){
+function livesHTML(n,arm){
   const lost=7-n;let x=2,o='';
   for(let k=0;k<lost;k++){
     if(k%5===4){o+=`<line class="q" x1="${x-30}" y1="17" x2="${x-4}" y2="5"/>`;x+=6}
     else{const t=(k*7%3)-1;o+=`<line x1="${x+t*.6}" y1="2" x2="${x-t*.4}" y2="20"/>`;x+=7}
   }
-  const label=n>0?`noch ${n}`:'tot';
-  return `<div class="lives" aria-label="${lost} von 7 Strichen">${lost?`<svg viewBox="0 0 ${Math.max(x,4)} 22" width="${Math.max(x,4)}">${o}</svg>`:''}<span>${lost?'':'keine Striche · '}${label}</span></div>`;
+  return `<div class="lives" aria-label="${lost} von 7 Strichen">${lost?`<svg viewBox="0 0 ${Math.max(x,4)} 22" width="${Math.max(x,4)}">${o}</svg>`:''}${arm?'<span class="chip b" style="white-space:nowrap">ist arm</span>':lost?'':'<span>keine Striche</span>'}</div>`;
 }
 function chips(i){
   const p=P()[i],o=[];
   if(i===G.dealer)o.push('<span class="chip">Geber</span>');
   if(p.lives<=0)o.push('<span class="chip r">ausgeschieden</span>');
   else if(p.status==='raus')o.push('<span class="chip r">raus</span>');
-  else if(p.status==='bimmelt')o.push('<span class="chip b">ist arm</span>');
   else if(p.status==='blind')o.push('<span class="chip b">blind</span>');
   if(G.lastRaiser===i&&p.inRound)o.push('<span class="chip g">geklopft</span>');
   return o.join('');
@@ -787,7 +785,7 @@ function render(){
   if(!G)return;
   const ps=P();
   $('opps').innerHTML=ps.slice(1).map((p,k)=>{const i=k+1;
-    return `<div class="seat ${G.turn===i?'turn':''} ${!p.inRound?'out':''}"><div class="nm">${esc(p.name)} ${chips(i)}</div>${livesHTML(p.lives)}<div class="backs">${p.hand.map(()=>'<b></b>').join('')}</div>${laidHTML(i)}</div>`}).join('');
+    return `<div class="seat ${G.turn===i?'turn':''} ${!p.inRound?'out':''}"><div class="nm">${esc(p.name)} ${chips(i)}</div>${livesHTML(p.lives,p.status==='bimmelt'&&p.lives>0)}<div class="backs">${p.hand.map(()=>'<b></b>').join('')}</div>${laidHTML(i)}</div>`}).join('');
   $('stake').innerHTML=`Es geht um <em>${G.stake}</em>`;
   $('trickinfo').textContent=ps.some(p=>p.inRound)?(G.trickNo<3?`Stich ${G.trickNo+1} von 4`:'Letzter Stich – der zählt!'):'';
   renderTrick();
@@ -797,7 +795,7 @@ function render(){
   const me=ps[0];
   $('me').className=G.turn===0?'turn':'';
   const od=$('odds'),so=showOdds()&&G.odds!=null&&me.inRound;od.hidden=!so;if(so)od.textContent=`Chance ${Math.round(G.odds*100)}\u00a0%`;od.title="Deine aktuelle Gewinnchance";
-  $('meinfo').innerHTML=`<div class="nm" style="font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Du ${chips(0)}</div>${livesHTML(me.lives)}${laidHTML(0)}`;
+  $('meinfo').innerHTML=`<div class="nm" style="font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Du ${chips(0)}</div>${livesHTML(me.lives,me.status==='bimmelt'&&me.lives>0)}${laidHTML(0)}`;
   const H=G.human;
   const hh=me.hand.map((c,i)=>{
     if(G.hideHuman)return '<div class="card back"></div>';

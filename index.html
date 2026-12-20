@@ -550,13 +550,13 @@ async function act(name,seat,...args){
 /* ================= darstellung ================= */
 const cardHTML=(c,cls='',attr='')=>`<div class="card ${c.s>=2?'red':''} ${cls}" ${attr}><div class="tl">${RANKS[c.r]}<span>${SUITS[c.s]}</span></div><div class="mid">${SUITS[c.s]}</div></div>`;
 // Strichliste: 4 Striche, der 5. quer durch
-function livesHTML(n){
+function livesHTML(n,arm){
   const lost=7-n;let x=2,o='';
   for(let k=0;k<lost;k++){
     if(k%5===4){o+=`<line class="q" x1="${x-30}" y1="17" x2="${x-4}" y2="5"/>`;x+=6}
     else{const t=(k*7%3)-1;o+=`<line x1="${x+t*.6}" y1="2" x2="${x-t*.4}" y2="20"/>`;x+=7}
   }
-  return `<div class="lives" aria-label="${lost} von 7 Strichen">${lost?`<svg viewBox="0 0 ${Math.max(x,4)} 22" width="${Math.max(x,4)}">${o}</svg>`:''}<span>${lost?'':'keine Striche'}${lost>=7?'raus':''}</span></div>`;
+  return `<div class="lives" aria-label="${lost} von 7 Strichen">${lost?`<svg viewBox="0 0 ${Math.max(x,4)} 22" width="${Math.max(x,4)}">${o}</svg>`:''}${arm?'<span class="chip b" style="white-space:nowrap">ist arm</span>':lost?'':'<span>keine Striche</span>'}</div>`;
 }
 // vor jedem Spieler: seine gelegten Karten dieser Runde, leicht überlappend; Stichgewinn gelb umrandet
 function laidHTML(S,i){
@@ -659,7 +659,6 @@ function chips(S,i){
   if(p.left)o.push('<span class="chip r">verlassen</span>');
   else if(p.lives<=0)o.push('<span class="chip r">ausgeschieden</span>');
   else if(S.status[i]==='raus')o.push('<span class="chip r">raus</span>');
-  else if(S.status[i]==='bimmelt')o.push('<span class="chip b">ist arm</span>');
   else if(S.status[i]==='blind')o.push('<span class="chip b">blind</span>');
   if(S.lastRaiser===i&&S.inR[i])o.push('<span class="chip g">geklopft</span>');
   return o.join('');
@@ -678,7 +677,7 @@ function render(){
   const waiting=seatDocs.filter(s=>!ps.some(p=>p.uid===s.uid));
   const waitHTML=waiting.map(s=>`<div class="seat wait"><div class="nm">${esc(String(s.name||'?'))}${s.uid===me?' (du)':''} <span class="chip">wartet</span></div><div class="lives"><span>spielt ab der nächsten Partie mit</span></div></div>`).join('');
   $('opps').innerHTML=waitHTML+others.map(i=>{const p=ps[i];
-    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div>${laidHTML(S,i)}</div>`}).join('');
+    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives,S.status[i]==='bimmelt'&&p.lives>0)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div>${laidHTML(S,i)}</div>`}).join('');
   $('stake').innerHTML=`Es geht um <em>${S.stake}</em>`;
   const holding=S.hold!==undefined&&S.hold>=0;
   $('trickinfo').textContent=S.phase==='over'?'':holding?`${ps[S.trickWin].name} holt Stich ${S.hold+1}`:`Stich ${S.trickNo+1}`;
@@ -696,7 +695,7 @@ function render(){
   if(my>=0){
     const meP=ps[my];
     $('me').className=S.turn===my?'turn':'';
-    $('meinfo').innerHTML=`<div class="nm">${esc(meP.name)} (du) ${chips(S,my)}</div>${livesHTML(meP.lives)}`;
+    $('meinfo').innerHTML=`<div class="nm">${esc(meP.name)} (du) ${chips(S,my)}</div>${livesHTML(meP.lives,S.status[my]==='bimmelt'&&meP.lives>0)}`;
     $('mylaid').innerHTML=laidHTML(S,my);
     const hide=(S.phase==='blind'&&meP.lives===2)||(S.phase==='decide'&&S.blindSeat===my);
     const myTurn=S.phase==='play'&&S.turn===my&&!busy&&!holdTimer;
