@@ -335,7 +335,7 @@ const isKo=i=>P()[i]?.name==='Kö';
 // Per Simulation (über 20.000 Spiele) eingestellt auf Einfach ≈ 40 %, Mittel ≈ 60 %, Schwer ≈ 90 %.
 const SKILL=[.58,.71,.91];
 // Parameter der besten Strategie, per Simulation gefunden
-const AI={callF:.9,knockT:.66,knockK:.32,raiseT:.6,bluff:0};
+const AI={callF:.9,knockT:.66,knockK:.32,raiseT:.6,bluff:.03};
 const skillOf=i=>isKo(i)?1:SKILL[G?.level??LEVEL];
 const slip=i=>Math.random()>=skillOf(i);
 const LVL=()=>2;
