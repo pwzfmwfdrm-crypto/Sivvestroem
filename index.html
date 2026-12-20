@@ -50,7 +50,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 .backs{display:flex;gap:3px}
 .backs b{width:14px;height:20px;border-radius:3px;background:repeating-linear-gradient(45deg,#8e1b26 0 3px,#b52a36 3px 6px);border:1.5px solid #fff3}
 
-#center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 0;min-height:0}
+#mid>#center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 0;min-height:0}
 #stake{font-family:Bitter,serif;font-weight:800;font-size:20px;background:var(--wood);border-radius:99px;padding:6px 18px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
 #stake em{font-style:normal;color:var(--acc)}
 #trickinfo{color:var(--mute);font-size:14px;text-align:center}
@@ -122,6 +122,19 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #trick .slot>span b{color:inherit;font-weight:700}
 #table>#stake{position:absolute;left:2px;bottom:2px;font-size:16px;padding:5px 12px}
 #table>#trickinfo{position:absolute;right:2px;bottom:6px;height:auto;max-width:32%;text-align:right;line-height:1.25}
+/* ab 4 Gegnern sitzen der erste und der letzte Gegner links und rechts neben dem Tisch */
+#app>#mid{flex:1 1 auto}
+#mid{display:flex;gap:6px;min-height:0;align-items:stretch}
+#mid>#center{flex:1 1 auto;min-width:0}
+#mid>.side{display:none;flex:none;width:96px;flex-direction:column;justify-content:center;gap:8px}
+#app.sides #mid>.side{display:flex}
+.side .seat{padding:6px 7px}
+.side .seat .nm{font-size:14px}
+.side .laid .mini{width:30px;height:42px;font-size:14px}
+.side .laid .mini:not(:first-child){margin-left:-10px}
+#app.sides #table{--tw:clamp(40px,calc((100vw - 236px)/3.1),60px);height:calc(var(--tw)*3.4 + 34px);margin-bottom:34px}
+#app.sides #table>#stake{left:0;bottom:-36px;font-size:14px;padding:4px 10px}
+#app.sides #table>#trickinfo{right:0;bottom:-30px;max-width:48%;font-size:13px}
 </style>
 </head>
 <body>
@@ -131,12 +144,14 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <div style="display:flex;gap:6px"><button class="ghost" id="btnRules">Regeln</button><button class="ghost" id="btnLeave" hidden>Verlassen</button></div>
 </header>
 <div id="opps"></div>
+<div id="mid"><div id="oppL" class="side"></div>
 <section id="center">
   <div id="table"><div id="trick"></div><div id="stake">Es geht um <em>1</em></div><div id="trickinfo"></div></div>
   <div id="log"></div>
   <div id="wait"></div>
   <button id="auto" hidden></button>
 </section>
+<div id="oppR" class="side"></div></div>
 <section id="me">
   <div id="mehead"><div id="meinfo"></div><div id="mylaid"></div><button id="knock" hidden>Klopfen</button></div>
   <div id="hand"></div>
@@ -607,7 +622,9 @@ function step(){
     step();
   },kind==='round'?1800:1500);
 }
-const seatEl=i=>i===mySeat()?$('me'):document.querySelector(`#opps [data-seat="${i}"]`);
+// Gegner im Uhrzeigersinn: links von unten nach oben, oben von links nach rechts, rechts von oben nach unten
+function splitOpps(list){const m=list.length,s=m<=3?0:m<=5?1:2;return{L:list.slice(0,s).reverse(),T:list.slice(s,m-s),R:list.slice(m-s)}}
+const seatEl=i=>i===mySeat()?$('me'):document.querySelector(`.seat[data-seat="${i}"]`);
 function srcRect(i){
   if(i===mySeat()){const h=$('hand');return h?h.getBoundingClientRect():null}
   const s=seatEl(i);if(!s)return null;
@@ -639,7 +656,12 @@ function placeSlot(box,el,p,isMe,c){
   const card=el.querySelector('.card'),seat=seatEl(p);if(!card)return;
   const W=box.clientWidth,H=box.clientHeight,tw=card.offsetWidth,ch=card.offsetHeight,yt=ch/2+4;
   let x=W/2,y=H-ch/2-4;
-  if(!isMe&&seat){
+  const side=seat&&seat.closest('.side');
+  if(!isMe&&side){
+    const b=box.getBoundingClientRect(),s=seat.getBoundingClientRect(),sc=b.height?H/b.height:1;
+    x=side.id==='oppL'?tw/2+2:W-tw/2-2;
+    y=side.children.length<2?H*.55:Math.min(H-ch/2-4,Math.max(ch/2+4,(s.top+s.height/2-b.top)*sc));el.style.zIndex=2;
+  }else if(!isMe&&seat){
     const b=box.getBoundingClientRect(),s=seat.getBoundingClientRect(),sc=b.width?W/b.width:1;
     const tops=[...new Set([...$('opps').children].map(e=>Math.round(e.getBoundingClientRect().top)))].sort((u,v)=>u-v);
     const row=Math.max(0,tops.indexOf(Math.round(s.top)));
@@ -693,7 +715,7 @@ function render(){
   const S=T&&T.game?shown:null;
   renderLobby();
   if(!S){
-    $('opps').innerHTML='';$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
+    $('opps').innerHTML='';$('oppL').innerHTML='';$('oppR').innerHTML='';$('app').classList.remove('sides');$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
     $('hand').innerHTML='';$('meinfo').textContent='';$('mylaid').innerHTML='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
     $('stake').innerHTML='Es geht um <em>1</em>';$('me').className='';document.title='Siwweström';$('sub').textContent='';return;
   }
@@ -702,8 +724,11 @@ function render(){
   $('sub').textContent=`Tisch ${code} · Runde ${S.round}`;
   const waiting=seatDocs.filter(s=>!ps.some(p=>p.uid===s.uid));
   const waitHTML=waiting.map(s=>`<div class="seat wait"><div class="nm">${esc(String(s.name||'?'))}${s.uid===me?' (du)':''} <span class="chip">wartet</span></div><div class="lives"><span>spielt ab der nächsten Partie mit</span></div></div>`).join('');
-  $('opps').innerHTML=waitHTML+others.map(i=>{const p=ps[i];
-    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives,S.status[i]==='bimmelt'&&p.lives>0)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div>${laidHTML(S,i)}</div>`}).join('');
+  const tile=i=>{const p=ps[i];
+    return `<div class="seat ${S.turn===i?'turn':''} ${!S.inR[i]?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(S,i)}</div>${livesHTML(p.lives,S.status[i]==='bimmelt'&&p.lives>0)}<div class="backs">${(S.hands[i]||[]).map(()=>'<b></b>').join('')}</div>${laidHTML(S,i)}</div>`};
+  const sp=splitOpps(others);
+  $('app').classList.toggle('sides',sp.L.length>0);
+  $('oppL').innerHTML=sp.L.map(tile).join('');$('opps').innerHTML=waitHTML+sp.T.map(tile).join('');$('oppR').innerHTML=sp.R.map(tile).join('');
   $('stake').innerHTML=`Es geht um <em>${S.stake}</em>`;
   const holding=S.hold!==undefined&&S.hold>=0;
   $('trickinfo').textContent=S.phase==='over'?'':holding?`${ps[S.trickWin].name} holt Stich ${S.hold+1}`:`Stich ${S.trickNo+1}`;

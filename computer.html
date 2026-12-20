@@ -63,7 +63,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 <div id="opps"></div>
 
 <style>
-#app>#center{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px 0;min-height:0}
+#mid>#center{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px 0;min-height:0}
 #stake{font-family:Bitter,serif;font-weight:800;font-size:20px;background:var(--wood);border-radius:99px;padding:6px 18px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
 #stake em{font-style:normal;color:var(--acc)}
 #trickinfo{color:var(--mute);font-size:14px;text-align:center}
@@ -100,14 +100,29 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #trick .slot>span b{color:inherit;font-weight:700}
 #table>#stake{position:absolute;left:2px;bottom:2px;font-size:16px;padding:5px 12px}
 #table>#trickinfo{position:absolute;right:2px;bottom:6px;height:auto;max-width:32%;text-align:right;line-height:1.25}
+/* ab 4 Gegnern sitzen der erste und der letzte Gegner links und rechts neben dem Tisch */
+#app>#mid{flex:1 1 auto}
+#mid{display:flex;gap:6px;min-height:0;align-items:stretch}
+#mid>#center{flex:1 1 auto;min-width:0}
+#mid>.side{display:none;flex:none;width:96px;flex-direction:column;justify-content:center;gap:8px}
+#app.sides #mid>.side{display:flex}
+.side .seat{padding:6px 7px}
+.side .seat .nm{font-size:14px}
+.side .laid .mini{width:30px;height:42px;font-size:14px}
+.side .laid .mini:not(:first-child){margin-left:-10px}
+#app.sides #table{--tw:clamp(40px,calc((100vw - 236px)/3.1),60px);height:calc(var(--tw)*3.4 + 34px);margin-bottom:34px}
+#app.sides #table>#stake{left:0;bottom:-36px;font-size:14px;padding:4px 10px}
+#app.sides #table>#trickinfo{right:0;bottom:-30px;max-width:48%;font-size:13px}
 #log{height:64px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:15px;color:var(--ink);max-width:100%}
 #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #log div:not(:last-child){color:var(--mute);font-size:13px}
 </style>
+<div id="mid"><div id="oppL" class="side"></div>
 <section id="center">
   <div id="table"><div id="trick"></div><div id="stake">Es geht um <em>1</em></div><div id="trickinfo"></div></div>
   <div id="log"></div>
 </section>
+<div id="oppR" class="side"></div></div>
 
 <style>
 #me{position:relative;background:rgba(0,0,0,.25);border-radius:18px;padding:10px 12px 12px;border:2px solid transparent}
@@ -663,10 +678,13 @@ function fit(){
   Z=Math.min(1,innerHeight/need);
   a.style.zoom=Z;a.style.height=(innerHeight/Z)+'px';
   const n=G?N():4,w=Math.min(innerWidth/Z,760)-24;
-  $('table').style.setProperty('--tw',Math.max(46,Math.min(68,Math.floor(Math.min(w,520)/5.4)))+'px');
+  const tb=$('table'),sides=$('app').classList.contains('sides');
+  tb.style.setProperty('--tw',(sides?Math.max(40,Math.min(60,Math.floor((tb.clientWidth||w)/3.1))):Math.max(46,Math.min(68,Math.floor(Math.min(w,520)/5.4))))+'px');
 }
 addEventListener('resize',()=>fit());
-const seatEl=i=>i===0?$('me'):$('opps').children[i-1];
+// Gegner im Uhrzeigersinn: links von unten nach oben, oben von links nach rechts, rechts von oben nach unten
+function splitOpps(list){const m=list.length,s=m<=3?0:m<=5?1:2;return{L:list.slice(0,s).reverse(),T:list.slice(s,m-s),R:list.slice(m-s)}}
+const seatEl=i=>i===0?$('me'):document.querySelector(`.seat[data-seat="${i}"]`);
 function srcRect(i,idx){
   const el=i===0?$('hand').children[idx]:(seatEl(i)?.querySelector('.backs b:last-child')||seatEl(i));
   return el?el.getBoundingClientRect():null;
@@ -770,7 +788,12 @@ function placeSlot(box,el,p,isMe,c){
   const card=el.querySelector('.card'),seat=seatEl(p);if(!card)return;
   const W=box.clientWidth,H=box.clientHeight,tw=card.offsetWidth,ch=card.offsetHeight,yt=ch/2+4;
   let x=W/2,y=H-ch/2-4;
-  if(!isMe&&seat){
+  const side=seat&&seat.closest('.side');
+  if(!isMe&&side){
+    const b=box.getBoundingClientRect(),s=seat.getBoundingClientRect(),sc=b.height?H/b.height:1;
+    x=side.id==='oppL'?tw/2+2:W-tw/2-2;
+    y=side.children.length<2?H*.55:Math.min(H-ch/2-4,Math.max(ch/2+4,(s.top+s.height/2-b.top)*sc));el.style.zIndex=2;
+  }else if(!isMe&&seat){
     const b=box.getBoundingClientRect(),s=seat.getBoundingClientRect(),sc=b.width?W/b.width:1;
     const tops=[...new Set([...$('opps').children].map(e=>Math.round(e.getBoundingClientRect().top)))].sort((u,v)=>u-v);
     const row=Math.max(0,tops.indexOf(Math.round(s.top)));
@@ -810,8 +833,11 @@ let lastHand=null;
 function render(){
   if(!G)return;
   const ps=P();
-  $('opps').innerHTML=ps.slice(1).map((p,k)=>{const i=k+1;
-    return `<div class="seat ${G.turn===i?'turn':''} ${!p.inRound?'out':''}"><div class="nm">${esc(p.name)} ${chips(i)}</div>${livesHTML(p.lives,p.status==='bimmelt'&&p.lives>0)}<div class="backs">${p.hand.map(()=>'<b></b>').join('')}</div>${laidHTML(i)}</div>`}).join('');
+  const tile=i=>{const p=ps[i];
+    return `<div class="seat ${G.turn===i?'turn':''} ${!p.inRound?'out':''}" data-seat="${i}"><div class="nm">${esc(p.name)} ${chips(i)}</div>${livesHTML(p.lives,p.status==='bimmelt'&&p.lives>0)}<div class="backs">${p.hand.map(()=>'<b></b>').join('')}</div>${laidHTML(i)}</div>`};
+  const sp=splitOpps(ps.map((_,i)=>i).slice(1));
+  $('app').classList.toggle('sides',sp.L.length>0);
+  $('oppL').innerHTML=sp.L.map(tile).join('');$('opps').innerHTML=sp.T.map(tile).join('');$('oppR').innerHTML=sp.R.map(tile).join('');
   $('stake').innerHTML=`Es geht um <em>${G.stake}</em>`;
   $('trickinfo').textContent=ps.some(p=>p.inRound)?(G.trickNo<3?`Stich ${G.trickNo+1} von 4`:'Letzter Stich – der zählt!'):'';
   renderTrick();
