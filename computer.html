@@ -182,7 +182,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <p style="margin-top:16px">Vibration bei Klopfen, deinem Zug und Rundenende:</p>
   <div class="btns lvl" id="vibBtns"><button data-v="1">An</button><button data-v="0">Aus</button></div>
   <div class="btns" style="margin-top:16px"><button id="go">Los geht's</button><button id="btnStats" class="alt">Statistik</button></div>
-  <p style="margin:14px 0 0;text-align:center"><a href="./" style="color:#0e4436;font-weight:700">Online mit Freunden spielen</a></p>
+  <p style="margin:14px 0 0;text-align:center"><a href="./" style="color:#0e4436;font-weight:700">Zurück zur Startseite</a></p>
 </div></div>
 
 <div class="sheet" id="stats" hidden><div class="panel">
@@ -515,7 +515,8 @@ async function loop(id){
   stat('games');if(w.human)stat('gWon');
   if(P().some(p=>p.name==='Kö')){stat('koGames');if(w.human)stat('koWon')}
   buzz(w.human?[120,60,120,60,300]:200);
-  await ask(w.human?'Gewonnen!':'Spiel vorbei',w.human?'Du bist als Einziger übrig geblieben. Glückwunsch!':`${w.name} ist als Letzter übrig und gewinnt.`,[['Nochmal spielen','again']]);
+  const v=await ask(w.human?'Gewonnen!':'Spiel vorbei',w.human?'Du bist als Einziger übrig geblieben. Glückwunsch!':`${w.name} ist als Letzter übrig und gewinnt.`,[['Nochmal spielen','again'],['Tisch verlassen','leave','alt']]);
+  if(v==='leave'){location.href='./';return}
   guard(id);newGame(N()-1);
 }
 
