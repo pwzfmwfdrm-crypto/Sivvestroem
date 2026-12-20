@@ -203,7 +203,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 /* ================= regeln (reine funktionen auf dem spielstand S) ================= */
 // Version des Spielcodes: ältere Seiten dürfen keine Züge mehr machen, sie laden neu
-const APP_V=7;
+const APP_V=8;
 const N=S=>S.players.length;
 const nm=(S,i)=>S.players[i].name;
 function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
@@ -241,7 +241,7 @@ function afterBlind(S){
     S.stake=2;bimm.forEach(i=>S.status[i]='bimmelt');
     const names=bimm.map(i=>nm(S,i)).join(' und ');
     S.why=`${names} ${bimm.length>1?'sind':'ist'} arm, es geht um 2.`;log(S,S.why);
-    S.phase='decide';S.costFold=1;S.queue=order.filter(i=>ps[i].lives!==1);advanceDecide(S);
+    S.phase='decide';S.costFold=1;S.queue=seats(S,(bimm[0]+1)%N(S),i=>ps[i].lives>1);advanceDecide(S);
   }else startPlay(S);
 }
 function advanceDecide(S){

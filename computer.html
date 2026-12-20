@@ -530,7 +530,7 @@ async function round(id){
     const arm=bimm.length===1&&bimm[0]===0?'Du bist arm':`${nm} ${bimm.length>1?'sind':'ist'} arm`;
     buzz(80);
     log(`${arm} – es geht um 2.`);await sleep(900);guard(id);
-    await playOrFold(id,order.filter(i=>ps[i].lives!==1),`${arm}, es geht um 2.`);
+    await playOrFold(id,seats((bimm[0]+1)%N(),i=>ps[i].lives>1),`${arm}, es geht um 2.`);
   }
   render();
   checkSolo();
