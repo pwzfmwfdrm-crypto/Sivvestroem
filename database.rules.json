@@ -8,6 +8,12 @@
         ".write": true,
         ".validate": "$code.matches(/^[A-Z0-9]{4}$/)"
       }
+    },
+    "logs": {
+      "$id": {
+        ".write": "!data.exists()",
+        ".validate": "$id.matches(/^[a-z0-9]{6,20}_[0-9]{1,4}$/) && newData.child('t').isNumber() && newData.child('d').isString() && newData.child('d').val().length < 20000"
+      }
     }
   }
 }
