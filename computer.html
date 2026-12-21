@@ -619,7 +619,8 @@ async function playOrFold(id,queue,why){
 }
 
 async function raise(id,i){
-  const ps=P();let prev=G.stake;G.stake++;G.lastRaiser=i;
+  // Wer aussteigt, verliert nur den Einsatz, dem er selbst schon zugestimmt hat
+  const ps=P(),agreed=ps.map(()=>G.stake);let prev;G.stake++;agreed[i]=G.stake;G.lastRaiser=i;
   G.strong[i]=2;if(i===0)stat('knocks');else buzz([60,40,60]);
   knockFx(i);
   log(`${ps[i].name} ${i===0?'klopfst':'klopft'} – jetzt um ${G.stake}!`);await sleep(800);guard(id);
@@ -627,7 +628,7 @@ async function raise(id,i){
   while(q.length){
     const j=q.shift(),p=ps[j];if(!p.inRound||countIn()<=1)continue;
     G.turn=j;render();
-    const canR=G.stake+1<=p.lives;let d;
+    const canR=G.stake+1<=p.lives;let d;prev=agreed[j];
     if(p.human){
       const o=[['Mitgehen','go']];if(canR)o.push([`Erhöhen auf ${G.stake+1}`,'up','warn']);o.push([`Raus (−${prev})`,'fold','alt']);
       odds();d=await ask('Geklopft!',`${esc(ps[G.lastRaiser].name)} hat geklopft, es geht um ${G.stake}. Steigst du aus, verlierst du ${prev}.`,o,true);
@@ -641,8 +642,8 @@ async function raise(id,i){
     if(d==='fold')fold(j,prev);
     if(d!=='fold')G.strong[j]=Math.max(G.strong[j],d==='up'?2:1);
     if(d==='fold'){}
-    else if(d==='go')log(`${p.name} ${j===0?'gehst':'geht'} mit.`);
-    else{prev=G.stake;G.stake++;G.lastRaiser=j;knockFx(j);log(`${p.name} ${j===0?'gehst':'geht'} mit und ${j===0?'erhöhst':'erhöht'} auf ${G.stake}!`);
+    else if(d==='go'){agreed[j]=G.stake;log(`${p.name} ${j===0?'gehst':'geht'} mit.`)}
+    else{G.stake++;agreed[j]=G.stake;G.lastRaiser=j;knockFx(j);log(`${p.name} ${j===0?'gehst':'geht'} mit und ${j===0?'erhöhst':'erhöht'} auf ${G.stake}!`);
       q=seats((j+1)%N(),k=>ps[k].inRound&&k!==j);await sleep(500)}
     await sleep(250);
   }

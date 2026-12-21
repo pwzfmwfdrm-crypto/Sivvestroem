@@ -311,6 +311,7 @@ function endRound(S,w){
 }
 function fold(S,i,cost){const p=S.players[i];p.lives=Math.max(0,p.lives-cost);S.inR[i]=false;S.status[i]='raus';log(S,`${p.name} steigt aus (−${cost}).`)}
 // Klopfen nur so hoch, wie man selbst noch Striche verträgt
+const foldCost=(S,j)=>S.agreed&&S.agreed[j]!=null?S.agreed[j]:S.prev;
 const canUp=(S,i)=>S.stake+1<=S.players[i].lives;
 function canKnock(S,i){return S.phase==='play'&&S.turn===i&&S.lastRaiser!==i&&countIn(S)>1&&canUp(S,i)}
 
@@ -334,17 +335,18 @@ const A={
   knock(S,i){
     if(!canKnock(S,i))return false;
     ev(S,'knock',i,S.stake+1,S.hands[i].map(cc));
-    S.prev=S.stake;S.stake++;S.lastRaiser=i;S.knocker=i;log(S,`${nm(S,i)} klopft, jetzt um ${S.stake}!`);
+    // Wer aussteigt, verliert nur den Einsatz, dem er selbst schon zugestimmt hat
+    S.agreed=S.players.map(()=>S.stake);S.prev=S.stake;S.stake++;S.agreed[i]=S.stake;S.lastRaiser=i;S.knocker=i;log(S,`${nm(S,i)} klopft, jetzt um ${S.stake}!`);
     S.phase='raise';S.queue=seats(S,(i+1)%N(S),j=>S.inR[j]&&j!==i);advanceRaise(S);return true;
   },
   raise(S,j,d){
     if(S.phase!=='raise'||S.turn!==j)return false;
     ev(S,'raise',j,d==='up'&&canUp(S,j)?'up':d==='fold'?'fold':'go',S.stake,S.hands[j].map(cc));
     if(d==='up'&&canUp(S,j)){
-      S.prev=S.stake;S.stake++;S.lastRaiser=j;log(S,`${nm(S,j)} geht mit und erhöht auf ${S.stake}!`);
+      S.prev=S.stake;S.stake++;if(S.agreed)S.agreed[j]=S.stake;S.lastRaiser=j;log(S,`${nm(S,j)} geht mit und erhöht auf ${S.stake}!`);
       S.queue=seats(S,(j+1)%N(S),k=>S.inR[k]&&k!==j);advanceRaise(S);return true;
     }
-    if(d==='fold')fold(S,j,S.prev);else log(S,`${nm(S,j)} geht mit.`);
+    if(d==='fold')fold(S,j,foldCost(S,j));else{if(S.agreed)S.agreed[j]=S.stake;log(S,`${nm(S,j)} geht mit.`)}
     S.queue.shift();advanceRaise(S);return true;
   },
   card(S,i,idx){
@@ -822,8 +824,8 @@ function renderSheet(S,my){
     let t,p,o;
     if(S.phase==='blind'){t='Blind klopfen?';p='Du hast 5 Striche. Du kannst jetzt auf 3 klopfen, ohne deine Karten anzusehen.';o=[['Blind auf 3','blind:y','warn'],['Karten ansehen','blind:n','alt']]}
     else if(S.phase==='decide'){t='Mitspielen?';p=`${S.why} Spielst du um ${S.stake} mit oder gehst du für ${S.costFold} raus?`;o=[['Mitspielen','decide:y'],[`Raus (−${S.costFold})`,'decide:n','alt']]}
-    else{t='Geklopft!';p=`${S.players[S.lastRaiser].name} hat geklopft, es geht um ${S.stake}. Steigst du aus, verlierst du ${S.prev}.`;
-      o=[['Mitgehen','raise:go']];if(canUp(S,my))o.push([`Erhöhen auf ${S.stake+1}`,'raise:up','warn']);o.push([`Raus (−${S.prev})`,'raise:fold','alt'])}
+    else{t='Geklopft!';p=`${S.players[S.lastRaiser].name} hat geklopft, es geht um ${S.stake}. Steigst du aus, verlierst du ${foldCost(S,my)}.`;
+      o=[['Mitgehen','raise:go']];if(canUp(S,my))o.push([`Erhöhen auf ${S.stake+1}`,'raise:up','warn']);o.push([`Raus (−${foldCost(S,my)})`,'raise:fold','alt'])}
     $('askT').textContent=t;$('askP').innerHTML=`<p>${esc(p)}</p>`;
     $('askB').innerHTML=o.map(([l,v,c])=>`<button data-v="${v}" class="${c||''}">${esc(l)}</button>`).join('');
     $('ask').hidden=false;return;
