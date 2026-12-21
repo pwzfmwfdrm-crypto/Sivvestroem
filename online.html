@@ -227,7 +227,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 /* ================= regeln (reine funktionen auf dem spielstand S) ================= */
 // Version des Spielcodes: ältere Seiten dürfen keine Züge mehr machen, sie laden neu
-const APP_V=10;
+const APP_V=11;
 const N=S=>S.players.length;
 const nm=(S,i)=>S.players[i].name;
 function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
