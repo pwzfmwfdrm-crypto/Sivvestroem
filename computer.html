@@ -71,6 +71,9 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #trick{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start;gap:8px;height:calc(var(--tw,68px)*1.44 + 24px)}
 #trick .card{width:var(--tw,68px);height:calc(var(--tw,68px)*1.44)}
 #trick .card .mid{font-size:calc(var(--tw,68px)*.58)}
+/* Sprechblasen, wenn jemand nicht bekennt */
+.bubble{position:fixed;z-index:11;pointer-events:none;background:#fffdf6;color:#1f1a14;font:800 15px/1.2 Bitter,Georgia,serif;padding:7px 11px;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.45);text-align:center;width:max-content;max-width:min(150px,34vw);transform:translate(-50%,-100%)}
+.bubble::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:#fffdf6;border-bottom:0}
 .bang{position:fixed;z-index:10;pointer-events:none;width:150px;height:110px;display:grid;place-items:center;transform:translate(-50%,-50%)}
 .bang svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 .bang b{position:relative;font:800 27px/1 Bitter,Georgia,serif;color:#c8202f;-webkit-text-stroke:1px #2a1d00;letter-spacing:.5px;transform:rotate(-8deg)}
@@ -601,6 +604,17 @@ async function round(id){
   guard(id);
 }
 
+// Wer nicht bekennt, bekommt sofort 7 Striche und ist raus; die Runde geht ohne ihn weiter
+async function renege(id,i,idx){
+  const ps=P(),p=ps[i],c=p.hand[idx],led=G.trick[0].c;
+  p.lives=0;p.inRound=false;p.status='raus';p.hand=[];G.turn=-1;
+  if(i===0)buzz([200,80,200]);
+  log(`${i===0?'Du hast':p.name+' hat'} nicht bekannt (${cs(c)} auf ${SUITS[led.s]}) – 7 Striche, raus!`);
+  render();
+  showBubbles(shoutLines(ps.map((_,j)=>j).filter(j=>j!==i&&ps[j].lives>0)));
+  await sleep(2600);guard(id);
+  checkSolo();
+}
 function checkSolo(){if(countIn()===1){G.roundOver=true;G.roundWinner=P().findIndex(p=>p.inRound)}}
 function fold(i,cost){
   const p=P()[i];p.lives=Math.max(0,p.lives-cost);p.inRound=false;p.status='raus';
@@ -662,6 +676,7 @@ async function turn(id,i){
     while(true){
       const ck=canK(),a=await humanMove(ck);guard(id);
       if(a==='knock'){if(COACH)coachKnock();await raise(id,i);guard(id);if(G.roundOver||!p.inRound)return;G.turn=i;render();continue}
+      if(!legal(p.hand,G.trick).includes(a)){await renege(id,i,a);return}
       if(COACH)coachCard(a,ck);
       play(i,a);return;
     }
@@ -823,6 +838,23 @@ function renderTrick(){
     placeSlot(box,el,t.p,t.p===0,t.c);
   });
 }
+// Nicht bekannt: die anderen schimpfen in Sprechblasen
+const SHOUTS=['Ey du Massik!','Dau Hegel!','Bekennen, du Dabbes!','Dat jitt et doch net!','Wat määs dau dann do?','Hä? Farbe bekennen!','Oh nä, dau Döppe!','Pass doch op, Mann!','Hass dau keng Ooche?'];
+function shoutLines(others){
+  const o=[...others].sort(()=>Math.random()-.5).slice(0,3),t=[...SHOUTS].sort(()=>Math.random()-.5);
+  return o.map((p,k)=>[p,t[k]]);
+}
+function showBubbles(lines){
+  lines.forEach(([p,text],k)=>setTimeout(()=>{
+    const s=seatEl(p);if(!s)return;const r=s.getBoundingClientRect();
+    const el=document.createElement('div');el.className='bubble';el.textContent=text;
+    el.style.left=Math.min(innerWidth-80,Math.max(80,r.left+r.width/2))+'px';el.style.top=(r.top+Math.min(r.height*.62,90))+'px';
+    document.body.appendChild(el);
+    const T=(s,y)=>`translate(-50%,-100%) translateY(${y}px) scale(${s})`;
+    const kf=RM.matches?[{opacity:1},{opacity:1,offset:.85},{opacity:0}]:[{transform:T(.3,12),opacity:0},{transform:T(1.12,-4),opacity:1,offset:.1},{transform:T(1,0),offset:.18},{transform:T(1,0),opacity:1,offset:.85},{transform:T(.9,-10),opacity:0}];
+    el.animate(kf,{duration:2600,easing:'ease-out',fill:'forwards'}).finished.then(()=>el.remove(),()=>el.remove());
+  },k*450));
+}
 // Comic-Klopfen über dem Platz des Spielers
 function knockFx(i){
   const s=seatEl(i);if(!s)return;const r=s.getBoundingClientRect();
@@ -858,8 +890,9 @@ function render(){
   const H=G.human;
   const hh=me.hand.map((c,i)=>{
     if(G.hideHuman)return '<div class="card back"></div>';
+    // jede Karte ist spielbar, auch eine falsche Farbe; nur mit Trainer werden die erlaubten hervorgehoben
     const ok=H&&H.legal.includes(i);
-    return cardHTML(c,H?(ok?'play':'dim'):'',ok?`data-i="${i}" tabindex="0" role="button" aria-label="${cs(c)} spielen"`:'');
+    return cardHTML(c,H?(ok||!COACH?'play':'play dim'):'',H?`data-i="${i}" tabindex="0" role="button" aria-label="${cs(c)} spielen"`:'');
   }).join('');
   // Hand nur neu zeichnen, wenn sie sich geändert hat, sonst blinken die Karten bei jeder Meldung
   if(hh!==lastHand){$('hand').innerHTML=hh;lastHand=hh}
