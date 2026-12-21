@@ -214,6 +214,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 </div></div>
 
 <script src="config.js"></script>
+<script src="stats.js"></script>
 <script type="module">
 {
 const SUITS=['♣','♠','♥','♦'], RANKS=['B','D','K','A','7','8','9','10'];
@@ -535,6 +536,7 @@ async function startGame(){
     game.at=Date.now();
     await DB.set(tp()+'/game',JSON.stringify(game));
     await DB.set(tp()+'/started',true);
+    if(window.svStat)svStat('online');
   }catch(e){$('lobbyMsg').textContent=writeErr(e)}
   $('btnStart').disabled=false;
 }
@@ -543,7 +545,7 @@ async function rematch(){
   // alle, die gerade am Tisch sitzen, auch wer während der Partie dazugekommen ist
   const list=seatDocs.length>=2?seatDocs.slice(0,8).map(s=>({uid:s.uid,name:String(s.name||'?').slice(0,16)})):T.game.players;
   const game=newGameState(list,T.game.seq+1);game.at=Date.now();
-  try{await DB.set(tp()+'/game',JSON.stringify(game))}catch(e){$('wait').textContent=writeErr(e)}
+  try{await DB.set(tp()+'/game',JSON.stringify(game));if(window.svStat)svStat('online')}catch(e){$('wait').textContent=writeErr(e)}
 }
 // Eine fertige Runde schreibt der, dessen Zug sie beendet hat (Schlüssel ist eindeutig, doppelt schadet nicht)
 function saveRound(before,S){

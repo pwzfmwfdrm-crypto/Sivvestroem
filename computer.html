@@ -211,6 +211,8 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
   <div class="btns"><button id="rulesOk">Verstanden</button></div>
 </div></div>
 
+<script src="config.js"></script>
+<script src="stats.js"></script>
 <script>
 {
 const SUITS=['♣','♠','♥','♦'], RANKS=['B','D','K','A','7','8','9','10'];
@@ -492,6 +494,7 @@ function coachHTML(){
 
 /* ---------- ablauf ---------- */
 function newGame(nOpp){
+  if(window.svStat)svStat('computer');
   const id=++gameId;
   const players=[{name:'Du',human:true,lives:7}];
   // Namen ziehen ohne Zurücklegen; Kö kommt nur mit 20 % des Gewichts der anderen dran

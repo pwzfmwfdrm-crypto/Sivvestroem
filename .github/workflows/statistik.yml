@@ -1,0 +1,50 @@
+name: Statistik
+
+# Liest die Nutzungszahlen aus der Datenbank und gibt sie nur verschlüsselt aus.
+# Entschlüsseln kann sie nur, wer den privaten Schlüssel hat (liegt nicht im Repo).
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Zusätzlich einen anonymen Test-Zähler hochzählen (prüft die Regeln)"
+        required: false
+        default: "nein"
+
+jobs:
+  lesen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zahlen lesen und verschlüsseln
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST: ${{ github.event.inputs.test }}
+        run: |
+          set -e
+          DB=https://sivvestroem-default-rtdb.europe-west1.firebasedatabase.app
+          if [ "$TEST" = "ja" ]; then
+            DAY=$(TZ=Europe/Berlin date +%F)
+            echo "Anonymer Test-Schreibzugriff:"
+            curl -s -w ' HTTP %{http_code}\n' -X PUT -d '{".sv":{"increment":1}}' "$DB/stats/$DAY/test.json" | sed 's/^[0-9]* /(Zahl) /'
+            echo "Anonymer Lesezugriff (muss verweigert werden):"
+            curl -s -o /dev/null -w 'HTTP %{http_code}\n' "$DB/stats.json"
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          pip install -q google-auth requests >/dev/null
+          python3 - "$RUNNER_TEMP/sa.json" "$DB" > "$RUNNER_TEMP/stats.json" <<'PY'
+          import sys, json
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          cred = service_account.Credentials.from_service_account_file(sys.argv[1], scopes=[
+              "https://www.googleapis.com/auth/firebase.database",
+              "https://www.googleapis.com/auth/userinfo.email"])
+          r = AuthorizedSession(cred).get(sys.argv[2] + "/stats.json")
+          r.raise_for_status()
+          print(json.dumps(r.json() or {}))
+          PY
+          rm -f "$RUNNER_TEMP/sa.json"
+          KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$KEY"
+          echo "STATS-DATA $(openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$KEY" -in "$RUNNER_TEMP/stats.json" | base64 -w0)"
+          echo "STATS-KEY $(printf '%s' "$KEY" | openssl pkeyutl -encrypt -pubin -inkey .github/stats-public.pem -pkeyopt rsa_padding_mode:oaep | base64 -w0)"
+          rm -f "$RUNNER_TEMP/stats.json"
