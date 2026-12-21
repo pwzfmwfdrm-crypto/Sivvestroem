@@ -72,6 +72,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #trick .card{width:var(--tw,68px);height:calc(var(--tw,68px)*1.44)}
 #trick .card .mid{font-size:calc(var(--tw,68px)*.58)}
 /* Sprechblasen, wenn jemand nicht bekennt */
+.caught{position:fixed;left:50%;top:44%;z-index:12;pointer-events:none;background:#c8202f;color:#fff;font:800 clamp(22px,7vw,34px)/1.1 Bitter,Georgia,serif;padding:14px 22px;border-radius:16px;border:3px solid #fffdf6;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap;transform:translate(-50%,-50%) rotate(-4deg)}
 .bubble{position:fixed;z-index:11;pointer-events:none;background:#fffdf6;color:#1f1a14;font:800 15px/1.2 Bitter,Georgia,serif;padding:7px 11px;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.45);text-align:center;width:max-content;max-width:min(150px,34vw);transform:translate(-50%,-100%)}
 .bubble::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:#fffdf6;border-bottom:0}
 .bang{position:fixed;z-index:10;pointer-events:none;width:150px;height:110px;display:grid;place-items:center;transform:translate(-50%,-50%)}
@@ -534,7 +535,7 @@ async function round(id){
   const order=seats((G.dealer+1)%N(),i=>ps[i].lives>0);
   for(let k=0;k<4;k++)for(const i of order)ps[i].hand.push(deck.pop());
   order.forEach(i=>ps[i].hand.sort((a,b)=>a.s-b.s||a.r-b.r));
-  Object.assign(G,{coach:[],coachN:0,laid:ps.map(()=>[]),trickWins:[],voids:ps.map(()=>new Set()),strong:ps.map(()=>0),stake:1,trick:[],played:[],trickNo:0,leader:order[0],lastRaiser:-1,roundOver:false,trickWin:-1,turn:-1});
+  Object.assign(G,{reneg:ps.map(()=>new Set()),coach:[],coachN:0,laid:ps.map(()=>[]),trickWins:[],voids:ps.map(()=>new Set()),strong:ps.map(()=>0),stake:1,trick:[],played:[],trickNo:0,leader:order[0],lastRaiser:-1,roundOver:false,trickWin:-1,turn:-1});
   G.lifeStart=ps[0].lives;G.hideHuman=ps[0].lives===2;G.startHand=ps[0].hand.slice();G.track=[];G.bets=[];
   G.log=[];log(`${ps[G.dealer].name} gibt.`);await sleep(700);guard(id);
 
@@ -604,15 +605,15 @@ async function round(id){
   guard(id);
 }
 
-// Wer nicht bekennt, bekommt sofort 7 Striche und ist raus; die Runde geht ohne ihn weiter
-async function renege(id,i,idx){
-  const ps=P(),p=ps[i],c=p.hand[idx],led=G.trick[0].c;
+// Nicht bekannt fliegt erst auf, wenn die zurückgehaltene Farbe später gelegt wird: dann 7 Striche und raus
+async function caught(id,i,c){
+  const ps=P(),p=ps[i];
   p.lives=0;p.inRound=false;p.status='raus';p.hand=[];G.turn=-1;
   if(i===0)buzz([200,80,200]);
-  log(`${i===0?'Du hast':p.name+' hat'} nicht bekannt (${cs(c)} auf ${SUITS[led.s]}) – 7 Striche, raus!`);
+  log(`${i===0?'Du hast':p.name+' hat'} vorhin nicht ${SUITS[c.s]} bedient – 7 Striche, raus!`);
   render();
-  showBubbles(shoutLines(ps.map((_,j)=>j).filter(j=>j!==i&&ps[j].lives>0)));
-  await sleep(2600);guard(id);
+  showCaught(shoutLines(ps.map((_,j)=>j).filter(j=>j!==i&&ps[j].lives>0)));
+  await sleep(2800);guard(id);
   checkSolo();
 }
 function checkSolo(){if(countIn()===1){G.roundOver=true;G.roundWinner=P().findIndex(p=>p.inRound)}}
@@ -676,9 +677,13 @@ async function turn(id,i){
     while(true){
       const ck=canK(),a=await humanMove(ck);guard(id);
       if(a==='knock'){if(COACH)coachKnock();await raise(id,i);guard(id);if(G.roundOver||!p.inRound)return;G.turn=i;render();continue}
-      if(!legal(p.hand,G.trick).includes(a)){await renege(id,i,a);return}
-      if(COACH)coachCard(a,ck);
-      play(i,a);return;
+      const c=p.hand[a];
+      // falsche Farbe gelegt: merken, auffliegen tut es erst später
+      if(!legal(p.hand,G.trick).includes(a))G.reneg[i].add(G.trick[0].c.s);
+      else if(COACH)coachCard(a,ck);
+      play(i,a);
+      if(G.reneg[i].has(c.s))await caught(id,i,c);
+      return;
     }
   }
   await sleep(700);guard(id);
@@ -843,6 +848,13 @@ const SHOUTS=['Ey du Massik!','Dau Hegel!','Bekennen, du Dabbes!','Dat jitt et d
 function shoutLines(others){
   const o=[...others].sort(()=>Math.random()-.5).slice(0,3),t=[...SHOUTS].sort(()=>Math.random()-.5);
   return o.map((p,k)=>[p,t[k]]);
+}
+function showCaught(lines){
+  const el=document.createElement('div');el.className='caught';el.textContent='Farbe nicht bedient!';document.body.appendChild(el);
+  const T=s=>`translate(-50%,-50%) rotate(-4deg) scale(${s})`;
+  const kf=RM.matches?[{opacity:1},{opacity:1,offset:.85},{opacity:0}]:[{transform:T(.2),opacity:0},{transform:T(1.15),opacity:1,offset:.12},{transform:T(1),offset:.2},{transform:T(1),opacity:1,offset:.85},{transform:T(.9),opacity:0}];
+  el.animate(kf,{duration:2800,easing:'ease-out',fill:'forwards'}).finished.then(()=>el.remove(),()=>el.remove());
+  showBubbles(lines);
 }
 function showBubbles(lines){
   lines.forEach(([p,text],k)=>setTimeout(()=>{

@@ -136,6 +136,7 @@ header h1 small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var
 #app.sides #table>#stake{left:0;bottom:-36px;font-size:14px;padding:4px 10px}
 #app.sides #table>#trickinfo{right:0;bottom:-30px;max-width:48%;font-size:13px}
 /* Sprechblasen, wenn jemand nicht bekennt */
+.caught{position:fixed;left:50%;top:44%;z-index:12;pointer-events:none;background:#c8202f;color:#fff;font:800 clamp(22px,7vw,34px)/1.1 Bitter,Georgia,serif;padding:14px 22px;border-radius:16px;border:3px solid #fffdf6;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap;transform:translate(-50%,-50%) rotate(-4deg)}
 .bubble{position:fixed;z-index:11;pointer-events:none;background:#fffdf6;color:#1f1a14;font:800 15px/1.2 Bitter,Georgia,serif;padding:7px 11px;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.45);text-align:center;width:max-content;max-width:min(150px,34vw);transform:translate(-50%,-100%)}
 .bubble::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:#fffdf6;border-bottom:0}
 </style>
@@ -231,7 +232,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 /* ================= regeln (reine funktionen auf dem spielstand S) ================= */
 // Version des Spielcodes: ältere Seiten dürfen keine Züge mehr machen, sie laden neu
-const APP_V=13;
+const APP_V=14;
 const N=S=>S.players.length;
 const nm=(S,i)=>S.players[i].name;
 function seats(S,start,pred){const o=[],n=N(S);for(let k=0;k<n;k++){const i=(start+k)%n;if(pred(i))o.push(i)}return o}
@@ -256,7 +257,7 @@ function startRound(S){
   const ps=S.players;
   if(ps.filter(p=>p.lives>0).length<=1){S.phase='over';S.turn=-1;S.winner=ps.findIndex(p=>p.lives>0);return}
   const deck=shuffle(FULL.map(c=>({...c})));
-  S.laid=ps.map(()=>[]);S.trickWins=[];S.inR=ps.map(p=>p.lives>0);S.status=ps.map(p=>p.lives>0?'':'weg');S.hands=ps.map(()=>[]);
+  S.laid=ps.map(()=>[]);S.trickWins=[];S.reneg={};S.inR=ps.map(p=>p.lives>0);S.status=ps.map(p=>p.lives>0?'':'weg');S.hands=ps.map(()=>[]);
   const order=seats(S,(S.dealer+1)%N(S),i=>ps[i].lives>0);
   for(let k=0;k<4;k++)for(const i of order)S.hands[i].push(deck.pop());
   order.forEach(i=>S.hands[i].sort((a,b)=>a.s-b.s||a.r-b.r));
@@ -313,14 +314,13 @@ function endRound(S,w){
   S.dealer=seats(S,(S.dealer+1)%N(S),i=>ps[i].lives>0)[0]??S.dealer;
   startRound(S);
 }
-// Wer nicht bekennt, bekommt sofort 7 Striche und ist raus; die Runde geht ohne ihn weiter
-function renege(S,i,idx){
-  const p=S.players[i],c=S.hands[i][idx],led=S.trick[0].c;
-  ev(S,'renege',i,cc(c));
+// Nicht bekannt fliegt erst auf, wenn die zurückgehaltene Farbe später gelegt wird: dann 7 Striche und raus
+function caught(S,i,c){
+  const p=S.players[i];
+  ev(S,'caught',i,cc(c));
   p.lives=0;S.inR[i]=false;S.status[i]='raus';S.hands[i]=[];
-  log(S,`${p.name} hat nicht bekannt (${cs(c)} auf ${SUITS[led.s]}) – 7 Striche, raus!`);
+  log(S,`${p.name} hat vorhin nicht ${SUITS[c.s]} bedient – 7 Striche, raus!`);
   S.shout={n:((S.shout&&S.shout.n)||0)+1,p:i,lines:shoutLines(S.players.map((_,j)=>j).filter(j=>j!==i&&S.players[j].lives>0&&!S.players[j].left))};
-  continuePlay(S);return true;
 }
 function fold(S,i,cost){const p=S.players[i];p.lives=Math.max(0,p.lives-cost);S.inR[i]=false;S.status[i]='raus';log(S,`${p.name} steigt aus (−${cost}).`)}
 // Klopfen nur so hoch, wie man selbst noch Striche verträgt
@@ -364,8 +364,11 @@ const A={
   },
   card(S,i,idx){
     if(S.phase!=='play'||S.turn!==i||!(idx>=0&&idx<S.hands[i].length))return false;
-    if(!legal(S.hands[i],S.trick).includes(idx))return renege(S,i,idx);
-    const c=S.hands[i].splice(idx,1)[0];ev(S,'card',i,cc(c),S.trickNo);S.trick.push({p:i,c});if(!S.laid)S.laid=S.players.map(()=>[]);S.laid[i].push({c,t:S.trickNo});continuePlay(S);return true;
+    // falsche Farbe: wird nur gemerkt (für alle unsichtbar) und fliegt erst auf, wenn die Farbe später gelegt wird
+    if(!legal(S.hands[i],S.trick).includes(idx)){S.reneg=S.reneg||{};S.reneg[i]=(S.reneg[i]||'')+S.trick[0].c.s;ev(S,'renege',i,cc(S.hands[i][idx]))}
+    const c=S.hands[i].splice(idx,1)[0];ev(S,'card',i,cc(c),S.trickNo);S.trick.push({p:i,c});if(!S.laid)S.laid=S.players.map(()=>[]);S.laid[i].push({c,t:S.trickNo});
+    if(S.reneg&&(S.reneg[i]||'').includes(String(c.s)))caught(S,i,c);
+    continuePlay(S);return true;
   },
   // Wer den Tisch verlässt, bekommt sofort 7 Striche und ist raus
   leave(S,i){
@@ -712,6 +715,13 @@ function shoutLines(others){
   const o=[...others].sort(()=>Math.random()-.5).slice(0,3),t=[...SHOUTS].sort(()=>Math.random()-.5);
   return o.map((p,k)=>[p,t[k]]);
 }
+function showCaught(lines){
+  const el=document.createElement('div');el.className='caught';el.textContent='Farbe nicht bedient!';document.body.appendChild(el);
+  const T=s=>`translate(-50%,-50%) rotate(-4deg) scale(${s})`;
+  const kf=RM.matches?[{opacity:1},{opacity:1,offset:.85},{opacity:0}]:[{transform:T(.2),opacity:0},{transform:T(1.15),opacity:1,offset:.12},{transform:T(1),offset:.2},{transform:T(1),opacity:1,offset:.85},{transform:T(.9),opacity:0}];
+  el.animate(kf,{duration:2800,easing:'ease-out',fill:'forwards'}).finished.then(()=>el.remove(),()=>el.remove());
+  showBubbles(lines);
+}
 function showBubbles(lines){
   lines.forEach(([p,text],k)=>setTimeout(()=>{
     const s=seatEl(p);if(!s)return;const r=s.getBoundingClientRect();
@@ -749,7 +759,7 @@ function chips(S,i){
 function render(){
   const S=T&&T.game?shown:null;
   renderLobby();
-  if(S){const n=S.shout?S.shout.n:0;if(shoutSeen!==null&&n>shoutSeen&&S.shout)showBubbles(S.shout.lines);shoutSeen=n}
+  if(S){const n=S.shout?S.shout.n:0;if(shoutSeen!==null&&n>shoutSeen&&S.shout)showCaught(S.shout.lines);shoutSeen=n}
   if(!S){
     $('opps').innerHTML='';$('oppL').innerHTML='';$('oppR').innerHTML='';$('app').classList.remove('sides');$('trick').innerHTML='';$('log').innerHTML='';$('trickinfo').textContent='';
     $('hand').innerHTML='';$('meinfo').textContent='';$('mylaid').innerHTML='';$('knock').hidden=true;$('auto').hidden=true;$('ask').hidden=true;
